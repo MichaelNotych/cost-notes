@@ -41,6 +41,7 @@ const dailyTotal = computed(() => {
 				variant="secondary"
 				size="icon"
 				rounded="full"
+				aria-label="Add expense on this day"
 				@click="$emit('add-manual-expense', date)"
 			>
 				<PlusIcon />

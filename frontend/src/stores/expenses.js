@@ -276,6 +276,9 @@ export const useExpensesStore = defineStore('expenses', {
 
 			this.error = null
 			this.isLoadingExpenses = true
+			// Expenses added while the request is in flight (e.g. by an offline sync) may be missing
+			// from the response, so only what was known before the request is replaced
+			const knownIds = new Set(this.allExpenses.map((e) => e._id))
 			try {
 				const response = await axiosIns.get('/expenses', {
 					params: {
@@ -285,7 +288,7 @@ export const useExpensesStore = defineStore('expenses', {
 				// The first fetch replaces the cached snapshot (drops expenses deleted elsewhere)
 				const base =
 					this.loadedWeeks === 0
-						? this.allExpenses.filter((e) => e.pending)
+						? this.allExpenses.filter((e) => e.pending || !knownIds.has(e._id))
 						: this.allExpenses
 				this.allExpenses = mergeExpenses(base, response.data.expenses)
 				this.totalPages = response.data.totalPages
@@ -321,12 +324,14 @@ export const useExpensesStore = defineStore('expenses', {
 		 * Apply an expense to the local list, calendar totals and day cache
 		 */
 		applyAdded(expense) {
-			this.allExpenses.push(expense)
+			// A fetch racing an offline sync may have brought this expense in already; keep one copy.
+			// List fetches never touch calendarTotals, so the total is still added exactly once
+			this.allExpenses = mergeExpenses(this.allExpenses, [expense])
 			const dateKey = localDateKey(expense.createdAt)
 			this.calendarTotals[dateKey] =
 				(this.calendarTotals[dateKey] || 0) + (expense.defaultCurrencyAmount || 0)
 			if (this.dayExpenses[dateKey]) {
-				this.dayExpenses[dateKey] = [...this.dayExpenses[dateKey], expense]
+				this.dayExpenses[dateKey] = mergeExpenses(this.dayExpenses[dateKey], [expense])
 			}
 		},
 

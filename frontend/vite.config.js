@@ -48,7 +48,7 @@ export default defineConfig({
     host: true,
     proxy: {
       '/api': {
-        target: 'https://costnotes-api.notych.dev',
+        target: process.env.API_PROXY_TARGET || 'http://127.0.0.1:5000',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },

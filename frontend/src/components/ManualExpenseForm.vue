@@ -189,6 +189,7 @@ const handleDelete = async () => {
 		<button
 			v-for="key in ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫']"
 			:key="key"
+			:aria-label="key === '⌫' ? 'Backspace' : undefined"
 			@click="pressKey(key)"
 			class="bg-zinc-800 hover:bg-zinc-700 active:bg-zinc-600 active:scale-95 text-white text-2xl font-light rounded-2xl h-14 flex items-center justify-center transition select-none touch-manipulation"
 		>

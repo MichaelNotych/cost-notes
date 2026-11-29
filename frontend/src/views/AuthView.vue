@@ -41,13 +41,8 @@ const handleFormSubmit = async (values) => {
 	const endpoint = isNewUser.value ? '/auth/register' : '/auth/login'
 	const url = endpoint
 
-	const response = await axiosIns.post(url, values)
-
-	const data = response.data
-
-	if (response.status !== 200) {
-		throw new Error(data.message || 'Authentication failed')
-	}
+	// axios rejects non-2xx responses; register answers 201, login 200
+	const { data } = await axiosIns.post(url, values)
 
 	authStore.setUser(data.user, data.accessToken, data.refreshToken)
 

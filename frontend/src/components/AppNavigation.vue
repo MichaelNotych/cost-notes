@@ -36,6 +36,7 @@ const menu = [
 			v-for="item in menu.slice(0, 2)"
 			:key="item.name"
 			:to="item.path"
+			:aria-label="item.name"
 			class="p-1 flex gap-1 items-center justify-center flex-col opacity-60 flex-1 transition-transform active:scale-90"
 			activeClass="opacity-100"
 		>
@@ -56,6 +57,7 @@ const menu = [
 			v-for="item in menu.slice(2)"
 			:key="item.name"
 			:to="item.path"
+			:aria-label="item.name"
 			class="p-1 flex gap-1 items-center justify-center flex-col opacity-60 flex-1 transition-transform active:scale-90"
 			activeClass="opacity-100"
 		>

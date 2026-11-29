@@ -299,6 +299,7 @@ onUnmounted(() => {
 								:is-future="day?.isFuture ?? false"
 								:is-today="day?.isToday ?? false"
 								:empty="!day"
+								:data-date="day?.key"
 								clickable
 								@click="openDay(day)"
 							/>

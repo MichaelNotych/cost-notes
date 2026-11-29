@@ -43,6 +43,7 @@ const weekEndDate = computed(() => days.value[days.value.length - 1]?.date ?? nu
 					variant="secondary"
 					size="icon"
 					rounded="full"
+					aria-label="Previous week"
 					@click="expensesStore.prevWeek()"
 				>
 					<ChevronLeftIcon />
@@ -54,6 +55,7 @@ const weekEndDate = computed(() => days.value[days.value.length - 1]?.date ?? nu
 					variant="secondary"
 					size="icon"
 					rounded="full"
+					aria-label="Next week"
 					@click="expensesStore.nextWeek()"
 					:disabled="expensesStore.currentWeekOffset >= 0"
 				>
@@ -65,13 +67,16 @@ const weekEndDate = computed(() => days.value[days.value.length - 1]?.date ?? nu
 				variant="secondary"
 				size="icon"
 				rounded="full"
+				aria-label="Add expense this week"
 				@click="$emit('add-manual-expense', new Date().toISOString(), true)"
 			>
 				<PlusIcon />
 			</AppButton>
 
 			<AppTitle variant="subtitle">
-				<span class="font-mono">{{ weeklyTotal.toLocaleString() }}</span>
+				<span class="font-mono" data-testid="week-total">{{
+					weeklyTotal.toLocaleString()
+				}}</span>
 				<span class="text-xs text-gray-400 ml-1">{{
 					getCurrencySymbolFromCode(expensesStore.defaultCurrency)
 				}}</span>
