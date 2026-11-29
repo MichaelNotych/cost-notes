@@ -46,10 +46,12 @@ onMounted(async () => {
 			<Card
 				v-for="week in expensesStore.expensesByWeek"
 				:key="week.id"
+				data-testid="week-card"
 				class="overflow-hidden transition-all duration-300"
 				:class="{ 'ring-1 ring-sky-500/30': openWeeks.has(week.id) }"
 			>
 				<button
+					:aria-expanded="openWeeks.has(week.id)"
 					@click="toggleWeek(week.id)"
 					class="w-full p-2 flex items-center justify-between text-lef"
 				>

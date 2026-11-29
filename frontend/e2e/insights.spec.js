@@ -163,9 +163,11 @@ test.describe('Weekly summaries', () => {
 
 		const week = page.getByRole('button', { name: new RegExp(`${fmt(21.5)}`) })
 		await expect(week).toBeVisible()
+		await expect(week).toHaveAttribute('aria-expanded', 'false')
 		await week.click()
+		await expect(week).toHaveAttribute('aria-expanded', 'true')
 
-		const card = week.locator('..')
+		const card = page.getByTestId('week-card').filter({ has: week })
 		await expect(card.getByText('Food')).toBeVisible()
 		await expect(card.getByText('Fun')).toBeVisible()
 		await expect(card).toContainText(fmt(12.5))

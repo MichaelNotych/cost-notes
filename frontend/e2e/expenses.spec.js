@@ -51,7 +51,7 @@ test.describe('Add expense', () => {
 		await waitForCategories(page)
 		await page.getByRole('button', { name: 'Add expense', exact: true }).click()
 		const dialog = sheet(page)
-		const amount = dialog.locator('.text-6xl')
+		const amount = dialog.getByTestId('amount')
 		const save = dialog.getByRole('button', { name: 'Save' })
 
 		await expect(amount).toHaveText('0')
@@ -167,8 +167,9 @@ test.describe('Edit expense', () => {
 		const dialog = sheet(page)
 		await expect(dialog.getByText('Edit expense')).toBeVisible()
 		await expect(dialog.getByPlaceholder('Title')).toHaveValue('Pizza')
-		await expect(dialog.locator('.text-6xl')).toHaveText('15')
-		await expect(dialog.getByRole('button', { name: /Food/ })).toHaveClass(/bg-sky-600/)
+		await expect(dialog.getByTestId('amount')).toHaveText('15')
+		await expect(dialog.getByRole('button', { name: /Food/ })).toHaveAttribute('aria-pressed', 'true')
+		await expect(dialog.getByRole('button', { name: /Fun/ })).toHaveAttribute('aria-pressed', 'false')
 
 		await dialog.getByRole('button', { name: 'Backspace' }).click()
 		await dialog.getByRole('button', { name: 'Backspace' }).click()

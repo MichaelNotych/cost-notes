@@ -137,6 +137,7 @@ const handleDelete = async () => {
 	<div class="flex items-baseline justify-center gap-2 px-5 py-4">
 		<span class="text-3xl text-zinc-500 font-light">{{ currencySymbol }}</span>
 		<span
+			data-testid="amount"
 			class="text-6xl font-bold text-white tabular-nums tracking-tight min-w-0 break-all text-center"
 		>
 			{{ amountStr }}
@@ -170,6 +171,7 @@ const handleDelete = async () => {
 			<button
 				v-for="cat in categoriesStore.categories"
 				:key="cat._id"
+				:aria-pressed="selectedCategory === cat._id"
 				@click="selectedCategory = cat._id"
 				class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition active:scale-95"
 				:class="

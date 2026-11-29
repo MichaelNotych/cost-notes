@@ -34,7 +34,8 @@ export const typeAmount = async (dialog, amount) => {
 }
 
 // The day card on Home for a given date
-export const dayCard = (page, date) => page.locator('header', { hasText: ddmm(date) }).locator('..')
+export const dayCard = (page, date) =>
+	page.getByTestId('day-card').filter({ has: page.locator('header', { hasText: ddmm(date) }) })
 
 // One expense row on Home
 export const expenseRow = (page, title) => page.locator('li', { hasText: title })

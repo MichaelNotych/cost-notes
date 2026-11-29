@@ -34,7 +34,7 @@ const dailyTotal = computed(() => {
 </script>
 
 <template>
-	<Card class="mb-1">
+	<Card class="mb-1" data-testid="day-card">
 		<header class="flex items-center gap-2 p-2 border-b border-zinc-700/30">
 			<AppDate :date="date" class="mr-auto" />
 			<AppButton
