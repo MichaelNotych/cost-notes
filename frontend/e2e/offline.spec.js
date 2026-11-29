@@ -5,7 +5,7 @@ const addExpense = async (page, title, amount) => {
 	await waitForCategories(page)
 	await page.getByRole('button', { name: 'Add expense', exact: true }).click()
 	await typeAmount(sheet(page), amount)
-	await sheet(page).getByPlaceholder('Title').fill(title)
+	await sheet(page).getByPlaceholder('Add note').fill(title)
 	await sheet(page).getByRole('button', { name: 'Save' }).click()
 }
 

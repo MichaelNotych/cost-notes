@@ -5,7 +5,6 @@ import { useCategoriesStore } from '@/stores/categories'
 import { LS_KEYS, CURRENCIES } from '@/constants'
 import BackspaceIcon from './icons/BackspaceIcon.vue'
 import TrashIcon from './icons/TrashIcon.vue'
-import AppInput from '@/components/atoms/AppInput.vue'
 import AppButton from '@/components/atoms/AppButton.vue'
 import getCurrencySymbolFromCode from '@/plugins/currencies'
 
@@ -50,18 +49,77 @@ const canSave = computed(() => {
 	return !isNaN(val) && val > 0 && selectedCategory.value
 })
 
+// Shrinks the amount as it grows so it always stays on one line
+const amountSizeClass = computed(() => {
+	const len = amountStr.value.length
+	if (len <= 5) return 'text-6xl'
+	if (len <= 7) return 'text-5xl'
+	if (len <= 9) return 'text-4xl'
+	return 'text-3xl'
+})
+
+// Restartable shake when a key press is rejected
+const isShaking = ref(false)
+const reject = () => {
+	isShaking.value = false
+	requestAnimationFrame(() => (isShaking.value = true))
+}
+
 const pressKey = (key) => {
 	if (key === '⌫') {
 		amountStr.value = amountStr.value.length <= 1 ? '0' : amountStr.value.slice(0, -1)
 		return
 	}
 	if (key === '.') {
-		if (!amountStr.value.includes('.')) amountStr.value += '.'
+		if (amountStr.value.includes('.')) return reject()
+		amountStr.value += '.'
 		return
 	}
 	const parts = amountStr.value.split('.')
-	if (parts[1] !== undefined && parts[1].length >= 2) return
+	if (parts[1] !== undefined && parts[1].length >= 2) return reject()
 	amountStr.value = amountStr.value === '0' ? key : amountStr.value + key
+}
+
+// ---------- Date chips ----------
+
+const daysAgoStr = (n) => {
+	const d = new Date()
+	d.setDate(d.getDate() - n)
+	return toInputDate(d)
+}
+const todayStr = daysAgoStr(0)
+const yesterdayStr = daysAgoStr(1)
+
+const isOtherDate = computed(
+	() => selectedDateStr.value !== todayStr && selectedDateStr.value !== yesterdayStr,
+)
+
+const otherDateLabel = computed(() => {
+	if (!isOtherDate.value) return 'Other'
+	const [y, m, d] = selectedDateStr.value.split('-').map(Number)
+	const date = new Date(y, m - 1, d)
+	return date.toLocaleDateString(undefined, {
+		weekday: 'short',
+		month: 'short',
+		day: 'numeric',
+		...(y !== new Date().getFullYear() && { year: 'numeric' }),
+	})
+})
+
+const onDatePicked = (e) => {
+	// iOS "Reset" clears the input: keep the previous day instead
+	if (!e.target.value) {
+		e.target.value = selectedDateStr.value
+		return
+	}
+	selectedDateStr.value = e.target.value
+}
+
+// ---------- Note ----------
+
+const onNoteFocus = (e) => {
+	// Wait for the iOS keyboard to finish opening, then keep the field in view
+	setTimeout(() => e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300)
 }
 
 // Selected day, keeping the time of day from `base`
@@ -114,55 +172,79 @@ const handleDelete = async () => {
 </script>
 
 <template>
-	<!-- Currency picker -->
-	<div class="flex justify-center mb-1">
-		<label class="currency-picker relative">
+	<!-- Amount with currency picker -->
+	<div class="flex items-center justify-center gap-3 px-5 pt-2 pb-1">
+		<label
+			class="currency-picker relative shrink-0 flex items-center gap-1 bg-zinc-800 text-white rounded-full pl-3 pr-6 py-1.5 border border-zinc-700 focus-within:border-sky-500 transition-colors"
+		>
+			<span class="text-base font-semibold">{{ currencySymbol }}</span>
+			<span class="text-xs font-medium text-zinc-400">{{ selectedCurrency }}</span>
 			<select
 				v-model="selectedCurrency"
-				class="appearance-none bg-zinc-800 text-white text-base font-medium pl-7 pr-7 py-1.5 rounded-full border border-zinc-700 focus:outline-none focus:border-sky-500 transition-colors cursor-pointer"
+				aria-label="Currency"
+				class="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-base"
 			>
 				<option v-for="c in CURRENCIES" :key="c" :value="c">
 					{{ c }}
 				</option>
 			</select>
-			<span
-				class="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-medium text-white pointer-events-none"
-			>
-				{{ currencySymbol }}
-			</span>
 		</label>
-	</div>
-
-	<!-- Amount display -->
-	<div class="flex items-baseline justify-center gap-2 px-5 py-4">
-		<span class="text-3xl text-zinc-500 font-light">{{ currencySymbol }}</span>
 		<span
 			data-testid="amount"
-			class="text-6xl font-bold text-white tabular-nums tracking-tight min-w-0 break-all text-center"
+			class="font-bold text-white tabular-nums tracking-tight whitespace-nowrap min-w-0 transition-[font-size] duration-150"
+			:class="[amountSizeClass, { shake: isShaking }]"
+			@animationend="isShaking = false"
 		>
 			{{ amountStr }}
 		</span>
 	</div>
 
-	<!-- Note field -->
-	<div class="mx-4 mb-3">
-		<AppInput
-			:value="note"
-			@input="note = $event.target.value"
+	<!-- Note -->
+	<div class="mx-6 mb-3">
+		<input
+			v-model="note"
 			type="text"
-			placeholder="Title"
-			class="text-base"
+			placeholder="Add note"
+			enterkeyhint="done"
+			autocomplete="off"
+			class="w-full bg-transparent text-center text-base text-zinc-200 placeholder:text-zinc-600 py-2 outline-none"
+			@focus="onNoteFocus"
+			@keydown.enter="$event.target.blur()"
 		/>
 	</div>
 
-	<!-- Date field -->
-	<div class="mx-4 mb-3">
-		<AppInput
-			:value="selectedDateStr"
-			@change="selectedDateStr = $event.target.value"
-			type="date"
-			class="text-base [color-scheme:dark]"
-		/>
+	<!-- Date chips -->
+	<div class="flex gap-2 px-4 mb-2">
+		<button
+			v-for="chip in [
+				{ label: 'Today', value: todayStr },
+				{ label: 'Yesterday', value: yesterdayStr },
+			]"
+			:key="chip.label"
+			:aria-pressed="selectedDateStr === chip.value"
+			class="chip"
+			:class="selectedDateStr === chip.value ? 'chip-on' : 'chip-off'"
+			@click="selectedDateStr = chip.value"
+		>
+			{{ chip.label }}
+		</button>
+		<label
+			data-testid="date-picker"
+			:data-selected="isOtherDate"
+			class="chip relative"
+			:class="isOtherDate ? 'chip-on' : 'chip-off'"
+		>
+			<span aria-hidden="true">📅</span>
+			<span>{{ otherDateLabel }}</span>
+			<input
+				:value="selectedDateStr"
+				type="date"
+				:max="todayStr"
+				aria-label="Pick a date"
+				class="absolute inset-0 w-full h-full opacity-0 cursor-pointer appearance-none [color-scheme:dark]"
+				@change="onDatePicked"
+			/>
+		</label>
 	</div>
 
 	<!-- Category chips -->
@@ -173,12 +255,8 @@ const handleDelete = async () => {
 				:key="cat._id"
 				:aria-pressed="selectedCategory === cat._id"
 				@click="selectedCategory = cat._id"
-				class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition active:scale-95"
-				:class="
-					selectedCategory === cat._id
-						? 'bg-sky-600 text-white'
-						: 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
-				"
+				class="chip"
+				:class="selectedCategory === cat._id ? 'chip-on' : 'chip-off'"
 			>
 				<span>{{ cat.emoji }}</span>
 				<span>{{ cat.name }}</span>
@@ -193,7 +271,7 @@ const handleDelete = async () => {
 			:key="key"
 			:aria-label="key === '⌫' ? 'Backspace' : undefined"
 			@click="pressKey(key)"
-			class="bg-zinc-800 hover:bg-zinc-700 active:bg-zinc-600 active:scale-95 text-white text-2xl font-light rounded-2xl h-14 flex items-center justify-center transition select-none touch-manipulation"
+			class="bg-zinc-800 hover:bg-zinc-700 active:bg-zinc-600 active:duration-0 text-white text-2xl font-light rounded-2xl h-14 flex items-center justify-center transition-colors duration-200 select-none touch-manipulation"
 		>
 			<template v-if="key === '⌫'">
 				<BackspaceIcon class="w-6 h-6" />
@@ -203,7 +281,7 @@ const handleDelete = async () => {
 	</div>
 
 	<!-- Actions -->
-	<div class="flex gap-2 px-4 pb-4">
+	<div class="sticky bottom-0 flex gap-2 px-4 pt-1 pb-4 bg-zinc-900">
 		<AppButton
 			v-if="isEditing"
 			variant="danger"
@@ -230,6 +308,18 @@ const handleDelete = async () => {
 </template>
 
 <style scoped>
+@reference "tailwindcss";
+
+.chip {
+	@apply flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors select-none touch-manipulation;
+}
+.chip-on {
+	@apply bg-sky-600 text-white;
+}
+.chip-off {
+	@apply bg-zinc-800 text-zinc-300 hover:bg-zinc-700 active:bg-zinc-600;
+}
+
 .currency-picker::after {
 	content: '';
 	position: absolute;
@@ -240,12 +330,25 @@ const handleDelete = async () => {
 	border-right: 1.5px solid #a1a1aa;
 	border-bottom: 1.5px solid #a1a1aa;
 	transform: translateY(-70%) rotate(45deg);
-	transition: transform 0.2s ease;
 	pointer-events: none;
 }
 
-.currency-picker:focus-within::after {
-	transform: translateY(-30%) rotate(225deg);
+.shake {
+	animation: shake 0.3s ease-in-out;
+}
+@keyframes shake {
+	0%,
+	100% {
+		transform: translateX(0);
+	}
+	20%,
+	60% {
+		transform: translateX(-6px);
+	}
+	40%,
+	80% {
+		transform: translateX(6px);
+	}
 }
 
 .scrollbar-hide::-webkit-scrollbar {

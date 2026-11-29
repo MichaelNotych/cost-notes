@@ -22,9 +22,13 @@ test.describe('Add expense', () => {
 		await expect(dialog.getByText('New expense')).toBeVisible()
 		// Today is pre-selected
 		await expect(dialog.locator('input[type="date"]')).toHaveValue(isoDay(new Date()))
+		await expect(dialog.getByRole('button', { name: 'Today' })).toHaveAttribute(
+			'aria-pressed',
+			'true',
+		)
 
 		await typeAmount(dialog, '12.5')
-		await dialog.getByPlaceholder('Title').fill('Taxi home')
+		await dialog.getByPlaceholder('Add note').fill('Taxi home')
 		await dialog.getByRole('button', { name: /Transport/ }).click()
 		await dialog.getByRole('button', { name: 'Save' }).click()
 
@@ -109,6 +113,47 @@ test.describe('Add expense', () => {
 			.getByRole('button', { name: 'Add expense on this day' })
 			.click()
 		await expect(sheet(page).locator('input[type="date"]')).toHaveValue(isoDay(lastWeek))
+		await expect(sheet(page).getByTestId('date-picker')).toHaveAttribute(
+			'data-selected',
+			'true',
+		)
+		await expect(sheet(page).getByRole('button', { name: 'Today' })).toHaveAttribute(
+			'aria-pressed',
+			'false',
+		)
+	})
+
+	test('the Yesterday chip saves the expense on the previous day', async ({
+		authedPage: page,
+		account,
+	}) => {
+		await account.createCategory('Food', '🍔')
+		await page.goto('/')
+		await waitForCategories(page)
+		await page.getByRole('button', { name: 'Add expense', exact: true }).click()
+		const dialog = sheet(page)
+
+		await dialog.getByRole('button', { name: 'Yesterday' }).click()
+		await expect(dialog.getByRole('button', { name: 'Yesterday' })).toHaveAttribute(
+			'aria-pressed',
+			'true',
+		)
+		await expect(dialog.locator('input[type="date"]')).toHaveValue(isoDay(daysAgo(1)))
+		await typeAmount(dialog, '3')
+		await dialog.getByRole('button', { name: 'Save' }).click()
+		await expect(dialog).toBeHidden()
+
+		const [saved] = await account.getExpenses()
+		expect(isoDay(new Date(saved.createdAt))).toBe(isoDay(daysAgo(1)))
+	})
+
+	test('the date picker does not allow future days', async ({ authedPage: page }) => {
+		await page.goto('/')
+		await page.getByRole('button', { name: 'Add expense', exact: true }).click()
+		await expect(sheet(page).locator('input[type="date"]')).toHaveAttribute(
+			'max',
+			isoDay(new Date()),
+		)
 	})
 })
 
@@ -126,7 +171,7 @@ test.describe('Multi-currency', () => {
 		await dialog.locator('select').selectOption('EUR')
 		await expect(dialog.getByText('€').first()).toBeVisible()
 		await typeAmount(dialog, '10')
-		await dialog.getByPlaceholder('Title').fill('Croissant')
+		await dialog.getByPlaceholder('Add note').fill('Croissant')
 		await dialog.getByRole('button', { name: 'Save' }).click()
 
 		// Row shows 10 €, totals use USD at the seeded rate (1 USD = 0.5 EUR)
@@ -166,15 +211,21 @@ test.describe('Edit expense', () => {
 		await page.getByText('Pizza').click()
 		const dialog = sheet(page)
 		await expect(dialog.getByText('Edit expense')).toBeVisible()
-		await expect(dialog.getByPlaceholder('Title')).toHaveValue('Pizza')
+		await expect(dialog.getByPlaceholder('Add note')).toHaveValue('Pizza')
 		await expect(dialog.getByTestId('amount')).toHaveText('15')
-		await expect(dialog.getByRole('button', { name: /Food/ })).toHaveAttribute('aria-pressed', 'true')
-		await expect(dialog.getByRole('button', { name: /Fun/ })).toHaveAttribute('aria-pressed', 'false')
+		await expect(dialog.getByRole('button', { name: /Food/ })).toHaveAttribute(
+			'aria-pressed',
+			'true',
+		)
+		await expect(dialog.getByRole('button', { name: /Fun/ })).toHaveAttribute(
+			'aria-pressed',
+			'false',
+		)
 
 		await dialog.getByRole('button', { name: 'Backspace' }).click()
 		await dialog.getByRole('button', { name: 'Backspace' }).click()
 		await typeAmount(dialog, '18')
-		await dialog.getByPlaceholder('Title').fill('Pizza night')
+		await dialog.getByPlaceholder('Add note').fill('Pizza night')
 		await dialog.getByRole('button', { name: /Fun/ }).click()
 		await dialog.getByRole('button', { name: 'Save' }).click()
 
