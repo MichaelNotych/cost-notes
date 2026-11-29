@@ -1,0 +1,1458 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph Viewer</title>
+<style>
+:root {
+	--bg: #18181b;
+	--panel: #1f1f23;
+	--panel-2: #27272a;
+	--border: #3f3f46;
+	--text: #e4e4e7;
+	--muted: #a1a1aa;
+	--accent: #38bdf8;
+	--warn: #f59e0b;
+	--danger: #f87171;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+#app { display: grid; grid-template-columns: 280px 1fr 380px; height: 100vh; }
+aside { background: var(--panel); overflow: auto; padding: 14px; }
+#sidebar { border-right: 1px solid var(--border); }
+#details { border-left: 1px solid var(--border); }
+#stage { position: relative; overflow: hidden; min-height: 0; }
+canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+canvas.dragging { cursor: grabbing; }
+canvas.over-node { cursor: pointer; }
+
+h1 { font-size: 15px; margin: 0 0 4px; }
+h2 { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 18px 0 6px; display: flex; justify-content: space-between; align-items: center; }
+h2 .links button { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0 0 0 6px; font-size: 11px; text-transform: none; letter-spacing: 0; }
+p { margin: 0 0 6px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-all; }
+
+.btn { background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.btn:hover { border-color: var(--muted); }
+.btn.on { background: var(--accent); border-color: var(--accent); color: #0c0c0e; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; }
+.seg .btn { border-radius: 0; }
+.seg .btn:first-child { border-radius: 6px 0 0 6px; }
+.seg .btn:last-child { border-radius: 0 6px 6px 0; }
+#presets .btn { margin: 0 4px 4px 0; }
+#presetDesc { margin-top: 4px; }
+input[type=search] { width: 100%; background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
+
+.legend label { display: flex; align-items: center; gap: 8px; padding: 2px 0; cursor: pointer; }
+.legend .count { margin-left: auto; color: var(--muted); font-size: 12px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
+.line { width: 14px; height: 3px; border-radius: 2px; flex: none; display: inline-block; }
+
+.list button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0; padding: 3px 4px; border-radius: 4px; cursor: pointer; }
+.list button:hover { background: var(--panel-2); }
+.list .sub { color: var(--muted); font-size: 11px; margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+
+.focus-bar { background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 8px; margin-top: 8px; }
+.notes { list-style: none; padding: 0; margin: 8px 0; }
+.notes li { border-left: 3px solid var(--warn); background: rgba(245, 158, 11, .08); padding: 6px 8px; margin-bottom: 6px; border-radius: 0 4px 4px 0; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px; background: var(--panel-2); font-size: 12px; }
+.rel-group { margin: 10px 0 2px; color: var(--muted); font-size: 12px; }
+.rel-label { color: var(--muted); font-size: 11px; }
+
+.tree { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.tree details { margin-left: 12px; }
+.tree summary { cursor: pointer; margin-left: -12px; }
+.tree .kv { margin-left: 0; padding: 1px 0; }
+.tree .k { color: #93c5fd; }
+.tree .s { color: #86efac; }
+.tree .n { color: #fcd34d; }
+.tree .b { color: #f9a8d4; }
+.tree a { color: var(--accent); cursor: pointer; text-decoration: underline dotted; }
+
+#empty { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; pointer-events: none; }
+#empty.show { display: flex; }
+#empty div { max-width: 420px; }
+#drop { position: absolute; inset: 8px; border: 2px dashed var(--accent); border-radius: 12px; display: none; align-items: center; justify-content: center; background: rgba(56, 189, 248, .08); font-size: 16px; pointer-events: none; }
+#drop.show { display: flex; }
+#hint { position: absolute; left: 12px; bottom: 10px; color: var(--muted); font-size: 11px; pointer-events: none; }
+#error { color: var(--danger); margin-top: 6px; }
+
+#app.drill { grid-template-columns: 280px 1fr; }
+#app.drill #details, #app.drill canvas, #app.drill #hint { display: none; }
+#drill { position: absolute; inset: 0; overflow: auto; padding: 0 24px 40px; display: none; }
+#app.drill #drill { display: block; }
+.crumbs { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 2px; align-items: center; background: var(--bg); padding: 14px 0 10px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+.crumbs button { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+.crumbs button:hover { background: var(--panel-2); }
+.crumbs button.cur { color: var(--text); font-weight: 600; }
+.crumbs span { color: var(--muted); }
+.drill-head { max-width: 780px; }
+.drill-head h1 { font-size: 22px; margin: 8px 0 4px; }
+#drill h3, #drill details > summary { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 20px 0 8px; }
+#drill details > summary { cursor: pointer; }
+.cat-section { margin: 0 0 22px; }
+.cat-section h3 { color: var(--c) !important; margin-top: 4px !important; font-size: 13px !important; }
+.cat-section h3 .muted { font-weight: 400; }
+#drill h4 { font-size: 11px; font-weight: 500; color: var(--muted); margin: 12px 0 6px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.card { text-align: left; background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--c); border-radius: 8px; padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.card:hover { background: var(--panel-2); border-color: var(--muted); border-left-color: var(--c); }
+.card-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.card-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .count { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.card .warn { color: var(--warn); }
+.card-meta { color: var(--muted); font-size: 12px; }
+.card-desc { color: #d4d4d8; font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.chips span { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--panel-2); color: #d4d4d8; }
+
+dialog { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 10px; width: min(720px, 92vw); }
+dialog textarea { width: 100%; height: 50vh; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+dialog::backdrop { background: rgba(0, 0, 0, .5); }
+
+@media (max-width: 960px) {
+	#app, #app.drill { grid-template-columns: 1fr; grid-template-rows: auto 60vh auto; height: auto; }
+	#drill { padding: 0 16px 32px; }
+	aside { max-height: none; }
+	#sidebar { border-right: 0; border-bottom: 1px solid var(--border); }
+	#details { border-left: 0; border-top: 1px solid var(--border); }
+}
+</style>
+</head>
+<body>
+<div id="app">
+	<aside id="sidebar">
+		<h1 id="title">Graph Viewer</h1>
+		<p id="subtitle" class="muted small"></p>
+		<p id="stats" class="small"></p>
+
+		<div class="row" style="margin-top:8px">
+			<button class="btn" id="openBtn">Open file…</button>
+			<button class="btn" id="pasteBtn">Paste JSON</button>
+			<button class="btn" id="reloadBtn" title="Reload the graph file next to this page">Reload</button>
+			<input type="file" id="fileInput" accept=".json,application/json" hidden>
+		</div>
+		<div id="error"></div>
+
+		<h2>Presets</h2>
+		<div id="presets"></div>
+		<p id="presetDesc" class="muted small"></p>
+
+		<h2>Search</h2>
+		<input type="search" id="search" placeholder="Name, id, file, description…">
+		<div id="results" class="list"></div>
+
+		<h2>View</h2>
+		<div class="seg" style="margin-bottom:8px">
+			<button class="btn" data-view="drill">Drill-down</button>
+			<button class="btn" data-view="map">Map</button>
+		</div>
+		<div class="row" id="mapControls">
+			<div class="seg" id="layoutSeg">
+				<button class="btn" data-layout="layered">Layered</button>
+				<button class="btn" data-layout="force">Force</button>
+			</div>
+			<button class="btn" id="fitBtn">Fit</button>
+			<label class="row small"><input type="checkbox" id="labels"> Labels</label>
+			<label class="row small" title="Off: only the hovered or selected node's relations are drawn"><input type="checkbox" id="allEdges"> All relations</label>
+		</div>
+		<div id="focusBar"></div>
+
+		<h2>Node types <span class="links"><button data-all="types">all</button><button data-none="types">none</button></span></h2>
+		<div id="types" class="legend"></div>
+
+		<h2>Relations <span class="links"><button data-all="edges">all</button><button data-none="edges">none</button></span></h2>
+		<div id="edgeTypes" class="legend"></div>
+
+		<h2 id="issuesTitle">Notes &amp; issues</h2>
+		<div id="issues" class="list"></div>
+	</aside>
+
+	<div id="stage">
+		<canvas id="canvas"></canvas>
+		<div id="drill"></div>
+		<div id="empty"><div>
+			<h1>No graph loaded</h1>
+			<p class="muted">Drop a JSON file here, use <b>Open file…</b> or <b>Paste JSON</b>.</p>
+			<p class="muted small">Accepts <span class="mono">{ nodes, edges }</span> graphs, nodes with inline <span class="mono">links</span>, or any nested object — fields whose values match another item's id become relations.</p>
+		</div></div>
+		<div id="drop">Drop JSON to load</div>
+		<div id="hint">Hover or click a node to see its relations · drag to pan · scroll to zoom · double-click to focus · Esc to clear</div>
+	</div>
+
+	<aside id="details"><p class="muted">Select a node to see its details and relations.</p></aside>
+</div>
+
+<dialog id="pasteDialog">
+	<form method="dialog">
+		<h1>Paste JSON</h1>
+		<textarea id="pasteText" spellcheck="false" placeholder='{ "nodes": [...], "edges": [...] }'></textarea>
+		<div class="row" style="justify-content:flex-end;margin-top:8px">
+			<button class="btn" value="cancel">Cancel</button>
+			<button class="btn on" value="load" id="pasteLoad">Load</button>
+		</div>
+	</form>
+</dialog>
+
+<script>
+const $ = (s) => document.querySelector(s)
+const PALETTE = ['#60a5fa', '#f472b6', '#34d399', '#fbbf24', '#a78bfa', '#fb923c', '#f87171', '#2dd4bf', '#a3e635', '#e879f9', '#94a3b8', '#facc15']
+const KNOWN_NODE_KEYS = new Set(['id', 'type', 'category', 'label', 'name', 'title', 'description', 'file', 'notes', 'data', 'links', 'relations'])
+const LS_GRAPH = 'graphviewer:last'
+const LS_PREFS = 'graphviewer:prefs'
+const SRC = new URLSearchParams(location.search).get('src') || 'app-graph.json'
+
+const storage = {
+	get(k) { try { return localStorage.getItem(k) } catch { return null } },
+	set(k, v) { try { localStorage.setItem(k, v) } catch {} },
+}
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v)
+
+let G = null // normalized graph
+let visNodes = []
+let visEdges = []
+let groups = [] // filled by "groups" presets: one column per root node
+let bands = [] // category headers spanning runs of columns, for presets with groupBy: "category"
+const ui = { view: 'drill', trail: [], preset: null, hiddenTypes: new Set(), hiddenEdgeTypes: new Set(), search: '', focus: null, depth: 1, layout: 'layered', labels: true, allEdges: false, selected: null, hovered: null }
+const view = { x: 0, y: 0, k: 1 }
+
+// ---------- Parsing ----------
+
+// Turns an arbitrary object into node records: arrays of objects and maps of objects become typed collections
+function genericNodes(raw) {
+	const out = []
+	for (const [key, val] of Object.entries(raw)) {
+		if (key === 'meta' || key === 'types' || key === 'edgeTypes') continue
+		if (Array.isArray(val) && val.length && val.every(isObj)) {
+			val.forEach((item, i) => out.push({ ...item, id: item.id ?? item._id ?? item.key ?? `${key}[${i}]`, type: item.type ?? key }))
+		} else if (isObj(val) && Object.values(val).length && Object.values(val).every(isObj)) {
+			for (const [k, item] of Object.entries(val)) out.push({ ...item, id: item.id ?? item._id ?? k, type: item.type ?? key })
+		}
+	}
+	if (out.length) return out
+	return Object.entries(raw).map(([k, v]) => (isObj(v) ? { ...v, id: v.id ?? k } : { id: k, value: v }))
+}
+
+function normalize(raw) {
+	const meta = isObj(raw.meta) ? raw.meta : {}
+	const warnings = []
+	let rawNodes = raw.nodes ?? raw.vertices ?? raw.entities
+	const explicitEdges = raw.edges ?? raw.links ?? raw.relations
+	const infer = raw.inferRefs ?? (!rawNodes || !explicitEdges)
+	if (!rawNodes) rawNodes = genericNodes(raw)
+	const list = Array.isArray(rawNodes)
+		? rawNodes
+		: Object.entries(rawNodes).map(([k, v]) => (isObj(v) ? { id: k, ...v } : { id: k, value: v }))
+
+	const types = {}
+	const edgeTypes = {}
+	const addType = (map, key, def) => {
+		if (map[key]) return map[key]
+		const i = Object.keys(map).length
+		map[key] = { label: def?.label ?? key, color: def?.color ?? PALETTE[i % PALETTE.length], order: i, description: def?.description ?? '' }
+		return map[key]
+	}
+	const categories = {}
+	if (isObj(raw.categories)) for (const [k, v] of Object.entries(raw.categories)) addType(categories, k, v)
+	if (isObj(raw.types)) for (const [k, v] of Object.entries(raw.types)) addType(types, k, v)
+	if (isObj(raw.edgeTypes)) for (const [k, v] of Object.entries(raw.edgeTypes)) addType(edgeTypes, k, v)
+
+	const nodes = []
+	const byId = new Map()
+	const addNode = (src) => {
+		let id = String(src.id ?? src.key ?? src.name ?? `node-${nodes.length}`)
+		const type = String(src.type ?? src.kind ?? src.group ?? 'node')
+		if (byId.has(id)) {
+			warnings.push(`Duplicate id "${id}"`)
+			id = `${type}:${id}`
+		}
+		const data = isObj(src.data) ? { ...src.data } : {}
+		for (const [k, v] of Object.entries(src)) if (!KNOWN_NODE_KEYS.has(k)) data[k] = v
+		const notes = src.notes == null ? [] : (Array.isArray(src.notes) ? src.notes : [src.notes]).map(String)
+		const n = {
+			id, type, category: src.category != null ? String(src.category) : null,
+			label: String(src.label ?? src.name ?? src.title ?? id),
+			description: src.description ?? '', file: src.file ?? '', notes, data, raw: src,
+			idx: nodes.length, x: 0, y: 0, vx: 0, vy: 0, out: [], in: [],
+		}
+		// Grouped presets show copies made with Object.create(n); every copy still points at its original
+		n.orig = n
+		addType(types, type)
+		if (n.category) addType(categories, n.category)
+		nodes.push(n)
+		byId.set(id, n)
+		return n
+	}
+	list.forEach(addNode)
+
+	const edges = []
+	const pending = []
+	if (Array.isArray(explicitEdges)) {
+		for (const e of explicitEdges) pending.push({ from: e.from ?? e.source ?? e.src, to: e.to ?? e.target ?? e.dst, type: e.type ?? e.kind ?? e.relation ?? 'related', label: e.label ?? '' })
+	}
+	// Inline relations: { links: { calls: ['a', 'b'] } } or { links: [{ to, type }] }
+	for (const n of nodes) {
+		const inline = n.raw.links ?? n.raw.relations
+		if (isObj(inline)) {
+			for (const [type, targets] of Object.entries(inline)) {
+				for (const t of [].concat(targets)) pending.push(isObj(t) ? { from: n.id, to: t.to ?? t.id, type, label: t.label ?? '' } : { from: n.id, to: t, type })
+			}
+		} else if (Array.isArray(inline)) {
+			for (const t of inline) pending.push(isObj(t) ? { from: n.id, to: t.to ?? t.target ?? t.id, type: t.type ?? 'related', label: t.label ?? '' } : { from: n.id, to: t, type: 'related' })
+		}
+	}
+	// Generic objects: any field (also nested in arrays) whose value is another node's id is a relation
+	if (infer) {
+		for (const n of nodes) {
+			for (const [field, val] of Object.entries(n.data)) {
+				for (const v of [].concat(val)) {
+					const ref = typeof v === 'string' || typeof v === 'number' ? String(v) : isObj(v) ? String(v.id ?? v._id ?? '') : ''
+					if (ref && ref !== n.id && byId.has(ref)) pending.push({ from: n.id, to: ref, type: field })
+				}
+			}
+		}
+	}
+
+	const missing = (id) => {
+		warnings.push(`Edge points to unknown node "${id}"`)
+		return addNode({ id, type: 'missing', notes: ['Referenced by an edge but not defined.'] })
+	}
+	for (const p of pending) {
+		if (p.from == null || p.to == null) { warnings.push('Edge without from/to skipped'); continue }
+		const s = byId.get(String(p.from)) ?? missing(String(p.from))
+		const t = byId.get(String(p.to)) ?? missing(String(p.to))
+		const type = String(p.type)
+		addType(edgeTypes, type)
+		const e = { s, t, type, label: p.label ? String(p.label) : '' }
+		edges.push(e)
+		s.out.push(e)
+		t.in.push(e)
+	}
+
+	// Parallel edges between the same pair get fanned out when drawn
+	const pairs = new Map()
+	for (const e of edges) {
+		const key = e.s.idx < e.t.idx ? `${e.s.idx}|${e.t.idx}` : `${e.t.idx}|${e.s.idx}`
+		e.lane = pairs.get(key) ?? 0
+		pairs.set(key, e.lane + 1)
+	}
+
+	const presets = (Array.isArray(raw.presets) ? raw.presets : []).filter((p) => isObj(p) && p.id != null)
+	if (!presets.length) presets.push({ id: 'all', label: 'Everything' })
+	presets.forEach((p) => (p.id = String(p.id)))
+
+	return { meta, types, edgeTypes, categories, nodes, edges, byId, warnings, presets, defaultPreset: raw.defaultPreset }
+}
+
+// ---------- Visibility & layout ----------
+
+const currentPreset = () => G.presets.find((p) => p.id === ui.preset) ?? G.presets[0]
+const isGroups = () => !!G && currentPreset().mode === 'groups'
+
+function resolveRoots(spec) {
+	const s = Array.isArray(spec) ? { ids: spec } : spec || {}
+	const roots = (s.ids || []).map((id) => G.byId.get(String(id))).filter(Boolean)
+	const types = s.types || []
+	for (const t of types) for (const n of G.nodes) if (n.type === t && !roots.includes(n)) roots.push(n)
+	return roots.filter((n) => !ui.hiddenTypes.has(n.type))
+}
+
+// Roots, followed relations and allowed node types of the current preset. Presets without `roots`
+// (plain view presets) start from every node of the first visible type.
+function presetConfig() {
+	const p = currentPreset()
+	let roots = p.roots ? resolveRoots(p.roots) : []
+	if (!roots.length) {
+		const first = Object.keys(G.types).find((t) => !ui.hiddenTypes.has(t) && G.nodes.some((n) => n.type === t))
+		roots = G.nodes.filter((n) => n.type === first)
+	}
+	return {
+		p,
+		roots,
+		rootSet: new Set(roots),
+		follow: new Set((p.follow || Object.keys(G.edgeTypes)).filter((t) => !ui.hiddenEdgeTypes.has(t))),
+		typeOk: (n) => !ui.hiddenTypes.has(n.type) && (!p.include || p.include.includes(n.type)),
+		attach: [].concat(p.attach || []),
+	}
+}
+
+const followed = (e, cfg) => cfg.follow.has(e.type) && cfg.typeOk(e.t)
+
+// BFS over followed relations: shortest-path parent of everything a root reaches.
+// Other roots stay leaves, so a page linking to another page doesn't swallow it.
+function reach(root, cfg, maxDepth) {
+	const children = new Map([[root, []]])
+	const vias = new Map()
+	let frontier = [root]
+	for (let d = 0; d < maxDepth && frontier.length; d++) {
+		const next = []
+		for (const n of frontier) {
+			if (n !== root && cfg.rootSet.has(n)) continue
+			for (const e of n.out) {
+				if (!followed(e, cfg) || children.has(e.t)) continue
+				children.set(e.t, [])
+				children.get(n).push(e.t)
+				vias.set(e.t, e)
+				next.push(e.t)
+			}
+		}
+		frontier = next
+	}
+	return { children, vias }
+}
+
+// Nodes pointing into a root's reach per `attach` spec (e.g. features implemented by anything on a page)
+function attachments(root, members, cfg) {
+	const out = []
+	for (const spec of cfg.attach) {
+		const kinds = [].concat(spec.edge ?? [])
+		const found = new Set()
+		for (const orig of members.keys()) {
+			// Linked roots (another page) bring their own features, not this group's
+			if (orig !== root && cfg.rootSet.has(orig)) continue
+			for (const e of orig.in) {
+				if (kinds.length && !kinds.includes(e.type)) continue
+				if (spec.types && !spec.types.includes(e.s.type)) continue
+				if (ui.hiddenTypes.has(e.s.type) || members.has(e.s)) continue
+				found.add(e.s)
+			}
+		}
+		if (found.size) out.push({ label: spec.label || 'Related', items: [...found].sort((a, b) => a.idx - b.idx) })
+	}
+	return out
+}
+
+// Each root gets a tree of what it reaches (shortest paths first), laid out as one column
+function buildGroups(p) {
+	const cfg = presetConfig()
+	const maxDepth = p.depth ?? 3
+	const focus = ui.focus && G.byId.get(ui.focus)
+	groups = []
+	visNodes = []
+	visEdges = []
+
+	for (const root of cfg.roots) {
+		const g = { root, label: root.label, nodes: [], attached: [] }
+		const copy = (orig, depth, via) => Object.assign(Object.create(orig), { x: 0, y: 0, vx: 0, vy: 0, fixed: false, depth, via, group: g })
+
+		// DFS over the BFS tree so children render right under their parent
+		const { children, vias } = reach(root, cfg, maxDepth)
+		const edges = []
+		const walk = (orig, parentCopy, depth) => {
+			const c = copy(orig, depth, vias.get(orig) ?? null)
+			g.nodes.push(c)
+			if (parentCopy) edges.push({ s: parentCopy, t: c, type: c.via.type, label: c.via.label, lane: 0, tree: true })
+			for (const child of children.get(orig)) walk(child, c, depth + 1)
+		}
+		walk(root, null, 0)
+
+		g.attached = attachments(root, children, cfg).map((a) => ({ label: a.label, items: a.items.map((n) => copy(n, 0, null)) }))
+
+		const all = [...g.nodes, ...g.attached.flatMap((a) => a.items)]
+		if (focus && !all.some((c) => c.orig === focus)) continue
+		g.index = groups.length
+		groups.push(g)
+		visNodes.push(...all)
+		visEdges.push(...edges)
+	}
+	if (p.groupBy === 'category') {
+		const order = (g) => G.categories[g.root.category]?.order ?? Infinity
+		groups.sort((a, b) => order(a) - order(b) || a.index - b.index)
+	}
+}
+
+const GROUP = { pad: 16, head: 46, section: 22, row: 26, indent: 22, gap: 56, minW: 220 }
+const suffix = (c) => (c.via?.label ? ` · ${c.via.label}` : '')
+
+function layoutGroups() {
+	const byCat = currentPreset().groupBy === 'category'
+	bands = []
+	let x = 0
+	for (const g of groups) {
+		if (byCat) {
+			const key = g.root.category ?? ''
+			if (!bands.length || bands[bands.length - 1].key !== key) {
+				if (bands.length) x += GROUP.gap // extra space between categories
+				const cat = G.categories[key] ?? { label: 'Other', color: '#71717a' }
+				bands.push({ key, label: cat.label, color: cat.color, x, w: 0, count: 0 })
+			}
+		}
+		let y = GROUP.head
+		g.sections = []
+		const placeRows = (items) => {
+			for (const c of items) {
+				c.x = x + GROUP.pad + 8 + c.depth * GROUP.indent
+				c.y = y + GROUP.row / 2
+				y += GROUP.row
+			}
+		}
+		for (const a of g.attached) {
+			g.sections.push({ label: `${a.label} (${a.items.length})`, y })
+			y += GROUP.section
+			placeRows(a.items)
+			y += 8
+		}
+		g.sections.push({ label: `Structure (${g.nodes.length - 1})`, y })
+		y += GROUP.section
+		placeRows(g.nodes)
+
+		ctx.font = '15px system-ui, sans-serif'
+		let w = ctx.measureText(g.label).width + GROUP.pad * 2
+		ctx.font = '11px system-ui, sans-serif'
+		for (const c of [...g.nodes, ...g.attached.flatMap((a) => a.items)]) {
+			w = Math.max(w, c.x - x + radius(c) + 5 + labelWidth(c) + ctx.measureText(suffix(c)).width + GROUP.pad)
+		}
+		Object.assign(g, { x, y: 0, w: Math.max(GROUP.minW, w), h: y + GROUP.pad })
+		if (byCat) {
+			const band = bands[bands.length - 1]
+			band.w = x + g.w - band.x
+			band.count++
+			g.color = band.color
+		}
+		x += g.w + GROUP.gap
+	}
+}
+
+function computeVisible() {
+	if (isGroups()) return buildGroups(currentPreset())
+	groups = []
+	bands = []
+	const edgeOn = (e) => !ui.hiddenEdgeTypes.has(e.type)
+	let vis = new Set(G.nodes.filter((n) => !ui.hiddenTypes.has(n.type)))
+	const start = ui.focus && G.byId.get(ui.focus)
+	if (start) {
+		const seen = new Set([start])
+		let frontier = [start]
+		for (let d = 0; d < ui.depth && frontier.length; d++) {
+			const next = []
+			for (const n of frontier) {
+				for (const e of [...n.out, ...n.in]) {
+					const m = e.s === n ? e.t : e.s
+					if (!edgeOn(e) || !vis.has(m) || seen.has(m)) continue
+					seen.add(m)
+					next.push(m)
+				}
+			}
+			frontier = next
+		}
+		vis = seen
+	}
+	visNodes = [...vis]
+	visEdges = G.edges.filter((e) => edgeOn(e) && vis.has(e.s) && vis.has(e.t))
+}
+
+// Columns follow the order of node types; rows are reordered by neighbour barycenters to cut crossings
+function layoutLayered() {
+	const COL_W = 260
+	const ROW_H = 30
+	const cols = new Map()
+	for (const n of visNodes) {
+		const o = G.types[n.type].order
+		if (!cols.has(o)) cols.set(o, [])
+		cols.get(o).push(n)
+	}
+	const keys = [...cols.keys()].sort((a, b) => a - b)
+	const place = (col) => {
+		const h = (col.length - 1) * ROW_H
+		col.forEach((n, i) => (n.y = i * ROW_H - h / 2))
+	}
+	keys.forEach((k, ci) => {
+		const col = cols.get(k).sort((a, b) => a.idx - b.idx)
+		col.forEach((n) => (n.x = ci * COL_W))
+		place(col)
+	})
+	const nb = new Map(visNodes.map((n) => [n, []]))
+	for (const e of visEdges) {
+		if (e.s.x === e.t.x) continue
+		nb.get(e.s).push(e.t)
+		nb.get(e.t).push(e.s)
+	}
+	for (let it = 0; it < 8; it++) {
+		for (const k of it % 2 ? [...keys].reverse() : keys) {
+			const col = cols.get(k)
+			for (const n of col) {
+				const ns = nb.get(n)
+				n._b = ns.length ? ns.reduce((s, m) => s + m.y, 0) / ns.length : n.y
+			}
+			col.sort((a, b) => a._b - b._b)
+			place(col)
+		}
+	}
+	visNodes.forEach((n) => { n.vx = 0; n.vy = 0; n.fixed = false })
+}
+
+let alpha = 0
+function stepForce() {
+	const N = visNodes
+	for (let i = 0; i < N.length; i++) {
+		for (let j = i + 1; j < N.length; j++) {
+			const a = N[i]
+			const b = N[j]
+			let dx = b.x - a.x
+			let dy = b.y - a.y
+			let d2 = dx * dx + dy * dy
+			if (d2 < 1) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d2 = 1 }
+			const d = Math.sqrt(d2)
+			const f = (2400 / d2) * alpha
+			dx /= d; dy /= d
+			a.vx -= dx * f; a.vy -= dy * f
+			b.vx += dx * f; b.vy += dy * f
+		}
+	}
+	for (const e of visEdges) {
+		if (e.s === e.t) continue
+		const dx = e.t.x - e.s.x
+		const dy = e.t.y - e.s.y
+		const d = Math.sqrt(dx * dx + dy * dy) || 1
+		const f = (d - 110) * 0.02 * alpha
+		e.s.vx += (dx / d) * f; e.s.vy += (dy / d) * f
+		e.t.vx -= (dx / d) * f; e.t.vy -= (dy / d) * f
+	}
+	for (const n of N) {
+		if (n.fixed) { n.vx = n.vy = 0; continue }
+		n.vx = (n.vx - n.x * 0.002 * alpha) * 0.6
+		n.vy = (n.vy - n.y * 0.002 * alpha) * 0.6
+		n.x += n.vx
+		n.y += n.vy
+	}
+	alpha *= 0.985
+	if (alpha < 0.005) alpha = 0
+}
+
+function relayout(fit = true) {
+	computeVisible()
+	if (isGroups()) {
+		alpha = 0
+		layoutGroups()
+	} else if (ui.layout === 'layered') {
+		alpha = 0
+		layoutLayered()
+	} else {
+		alpha = 1
+	}
+	if (fit) fitView()
+	redraw()
+	renderDrill()
+}
+
+// ---------- Drawing ----------
+
+const canvas = $('#canvas')
+const ctx = canvas.getContext('2d')
+let dirty = true
+const redraw = () => (dirty = true)
+
+const radius = (n) => 5 + Math.min(5, Math.sqrt(n.out.length + n.in.length) * 0.9)
+
+function resizeCanvas() {
+	const dpr = window.devicePixelRatio || 1
+	const w = canvas.clientWidth
+	const h = canvas.clientHeight
+	if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+		canvas.width = Math.round(w * dpr)
+		canvas.height = Math.round(h * dpr)
+	}
+	return { w, h, dpr }
+}
+
+// Quadratic curve control point, bowed sideways; parallel edges fan out by lane
+function controlPoint(e) {
+	const { s, t } = e
+	const mx = (s.x + t.x) / 2
+	const my = (s.y + t.y) / 2
+	const dx = t.x - s.x
+	const dy = t.y - s.y
+	const len = Math.sqrt(dx * dx + dy * dy) || 1
+	const bow = (s.x === t.x ? 0.35 : 0.08) * len + e.lane * 16
+	const dir = s.idx < t.idx ? 1 : -1
+	return { x: mx + (-dy / len) * bow * dir, y: my + (dx / len) * bow * dir }
+}
+
+function searchMatches() {
+	const q = ui.search.trim().toLowerCase()
+	if (!q) return null
+	return new Set(G.nodes.filter((n) => [n.label, n.id, n.file, n.description, n.type].join(' ').toLowerCase().includes(q)))
+}
+
+function draw() {
+	const { w, h, dpr } = resizeCanvas()
+	ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+	ctx.clearRect(0, 0, w, h)
+	if (!G) return
+	ctx.translate(view.x, view.y)
+	ctx.scale(view.k, view.k)
+
+	const active = ui.hovered || ui.selected
+	const near = active ? new Set([active]) : null
+	if (active) for (const e of visEdges) if (e.s === active || e.t === active) { near.add(e.s); near.add(e.t) }
+	const matches = searchMatches()
+	// Copies of the same node (shared across groups) light up together
+	const lit = (n) => (!near || near.has(n) || n.orig === active.orig) && (!matches || matches.has(n.orig))
+
+	for (const b of bands) {
+		ctx.globalAlpha = 1
+		ctx.fillStyle = b.color
+		ctx.fillRect(b.x, -26, b.w, 4)
+		ctx.textBaseline = 'middle'
+		ctx.textAlign = 'left'
+		ctx.font = '600 16px system-ui, sans-serif'
+		ctx.fillText(b.label, b.x, -44)
+		const labelW = ctx.measureText(b.label).width
+		ctx.fillStyle = '#a1a1aa'
+		ctx.font = '13px system-ui, sans-serif'
+		ctx.fillText(`(${b.count})`, b.x + labelW + 8, -44)
+	}
+
+	for (const g of groups) {
+		const color = g.color ?? G.types[g.root.type].color
+		ctx.globalAlpha = 1
+		ctx.fillStyle = '#1f1f23'
+		ctx.strokeStyle = color
+		ctx.lineWidth = 1.5 / Math.max(view.k, 0.5)
+		ctx.beginPath()
+		if (ctx.roundRect) ctx.roundRect(g.x, g.y, g.w, g.h, 10)
+		else ctx.rect(g.x, g.y, g.w, g.h)
+		ctx.fill()
+		ctx.globalAlpha = 0.6
+		ctx.stroke()
+		ctx.globalAlpha = 1
+		ctx.textBaseline = 'middle'
+		ctx.textAlign = 'left'
+		ctx.fillStyle = '#e4e4e7'
+		ctx.font = '600 15px system-ui, sans-serif'
+		ctx.fillText(g.label, g.x + GROUP.pad, g.y + 20)
+		ctx.fillStyle = '#a1a1aa'
+		ctx.font = '11px system-ui, sans-serif'
+		ctx.fillText(G.types[g.root.type].label, g.x + GROUP.pad, g.y + 36)
+		ctx.font = '600 10px system-ui, sans-serif'
+		for (const s of g.sections) ctx.fillText(s.label.toUpperCase(), g.x + GROUP.pad, g.y + s.y + 10)
+	}
+
+	ctx.lineWidth = 1.2 / Math.max(view.k, 0.5)
+	for (const e of visEdges) {
+		const touchesActive = !!active && (e.s === active || e.t === active)
+		// Quiet mode: free-form relations appear only around the node you point at; tree lines always show
+		if (!ui.allEdges && !e.tree && !touchesActive) continue
+		const on = active ? touchesActive : !matches || (matches.has(e.s.orig) && matches.has(e.t.orig))
+		const color = G.edgeTypes[e.type].color
+		ctx.globalAlpha = on ? (active ? 0.95 : 0.4) : 0.05
+		ctx.strokeStyle = color
+		ctx.fillStyle = color
+		if (e.tree) {
+			// File-tree style elbow: down from the parent, across to the child
+			ctx.globalAlpha = on ? (active ? 0.95 : 0.55) : 0.1
+			ctx.beginPath()
+			ctx.moveTo(e.s.x, e.s.y + radius(e.s))
+			ctx.lineTo(e.s.x, e.t.y)
+			ctx.lineTo(e.t.x - radius(e.t) - 1, e.t.y)
+			ctx.stroke()
+			continue
+		}
+		const c = controlPoint(e)
+		ctx.beginPath()
+		ctx.moveTo(e.s.x, e.s.y)
+		ctx.quadraticCurveTo(c.x, c.y, e.t.x, e.t.y)
+		ctx.stroke()
+		// Arrowhead at the target's rim
+		const ang = Math.atan2(e.t.y - c.y, e.t.x - c.x)
+		const r = radius(e.t) + 1
+		const ax = e.t.x - Math.cos(ang) * r
+		const ay = e.t.y - Math.sin(ang) * r
+		const size = 6
+		ctx.beginPath()
+		ctx.moveTo(ax, ay)
+		ctx.lineTo(ax - Math.cos(ang - 0.4) * size, ay - Math.sin(ang - 0.4) * size)
+		ctx.lineTo(ax - Math.cos(ang + 0.4) * size, ay - Math.sin(ang + 0.4) * size)
+		ctx.closePath()
+		ctx.fill()
+		if (active && on) {
+			const lx = 0.25 * e.s.x + 0.5 * c.x + 0.25 * e.t.x
+			const ly = 0.25 * e.s.y + 0.5 * c.y + 0.25 * e.t.y
+			const text = e.label ? `${G.edgeTypes[e.type].label}: ${e.label}` : G.edgeTypes[e.type].label
+			ctx.font = '10px system-ui, sans-serif'
+			ctx.globalAlpha = 0.9
+			ctx.fillStyle = '#18181b'
+			const tw = ctx.measureText(text).width
+			ctx.fillRect(lx - tw / 2 - 3, ly - 7, tw + 6, 14)
+			ctx.fillStyle = color
+			ctx.textAlign = 'center'
+			ctx.textBaseline = 'middle'
+			ctx.fillText(text, lx, ly)
+			ctx.textAlign = 'left'
+		}
+	}
+
+	ctx.font = '12px system-ui, sans-serif'
+	ctx.textBaseline = 'middle'
+	for (const n of visNodes) {
+		const on = lit(n)
+		const r = radius(n)
+		ctx.globalAlpha = on ? 1 : 0.15
+		ctx.beginPath()
+		ctx.arc(n.x, n.y, r, 0, Math.PI * 2)
+		ctx.fillStyle = G.types[n.type].color
+		ctx.fill()
+		if (n.notes.length) {
+			ctx.lineWidth = 2 / Math.max(view.k, 0.5)
+			ctx.strokeStyle = '#f59e0b'
+			ctx.beginPath()
+			ctx.arc(n.x, n.y, r + 3, 0, Math.PI * 2)
+			ctx.stroke()
+		}
+		if (n.orig === ui.selected?.orig || n.id === ui.focus) {
+			ctx.lineWidth = 2 / Math.max(view.k, 0.5)
+			ctx.strokeStyle = '#ffffff'
+			ctx.beginPath()
+			ctx.arc(n.x, n.y, r + (n.notes.length ? 6 : 3), 0, Math.PI * 2)
+			ctx.stroke()
+		}
+		if (ui.labels || groups.length || (active && near.has(n)) || (matches && matches.has(n.orig))) {
+			if (view.k < 0.35 && !(near && near.has(n))) continue
+			ctx.fillStyle = on ? '#e4e4e7' : '#71717a'
+			ctx.fillText(n.label, n.x + r + 5, n.y)
+			if (n.via?.label) {
+				ctx.font = '11px system-ui, sans-serif'
+				ctx.fillStyle = '#71717a'
+				ctx.fillText(suffix(n), n.x + r + 5 + labelWidth(n), n.y)
+				ctx.font = '12px system-ui, sans-serif'
+			}
+		}
+	}
+	ctx.globalAlpha = 1
+}
+
+function loop() {
+	if (alpha > 0 && ui.layout === 'force' && !isGroups()) {
+		stepForce()
+		dirty = true
+	}
+	if (dirty) {
+		draw()
+		dirty = false
+	}
+	requestAnimationFrame(loop)
+}
+
+function labelWidth(n) {
+	if (n._w == null) {
+		ctx.font = '12px system-ui, sans-serif'
+		n._w = ctx.measureText(n.label).width
+	}
+	return n._w
+}
+
+function fitView() {
+	if (!visNodes.length) return
+	const { w, h } = resizeCanvas()
+	let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+	// Force layout positions are still settling; estimate with the starting spread
+	for (const n of visNodes) {
+		minX = Math.min(minX, n.x - 10)
+		maxX = Math.max(maxX, n.x + 16 + labelWidth(n))
+		minY = Math.min(minY, n.y - 12)
+		maxY = Math.max(maxY, n.y + 12)
+	}
+	if (bands.length) minY = Math.min(minY, -60)
+	for (const g of groups) {
+		minX = Math.min(minX, g.x)
+		maxX = Math.max(maxX, g.x + g.w)
+		minY = Math.min(minY, g.y)
+		maxY = Math.max(maxY, g.y + g.h)
+	}
+	const pad = 30
+	// Wide grouped presets fit to height (readable rows) and start at the left edge; pan sideways for more
+	if (groups.length) {
+		view.k = Math.min(1, Math.max(0.35, (h - pad * 2) / (maxY - minY || 1)))
+		if ((maxX - minX) * view.k > w - pad * 2) {
+			view.x = pad - minX * view.k
+			view.y = pad - minY * view.k
+			redraw()
+			return
+		}
+	}
+	view.k = Math.min(groups.length ? view.k : 2, Math.max(0.1,Math.min((w - pad * 2) / (maxX - minX || 1), (h - pad * 2) / (maxY - minY || 1))))
+	view.x = w / 2 - ((minX + maxX) / 2) * view.k
+	view.y = h / 2 - ((minY + maxY) / 2) * view.k
+	redraw()
+}
+
+function centerOn(n) {
+	const { w, h } = resizeCanvas()
+	view.k = Math.max(view.k, 0.8)
+	view.x = w / 2 - n.x * view.k
+	view.y = h / 2 - n.y * view.k
+	redraw()
+}
+
+// ---------- Interaction ----------
+
+const toWorld = (ev) => {
+	const r = canvas.getBoundingClientRect()
+	return { sx: ev.clientX - r.left, sy: ev.clientY - r.top, x: (ev.clientX - r.left - view.x) / view.k, y: (ev.clientY - r.top - view.y) / view.k }
+}
+
+function hit(p) {
+	for (let i = visNodes.length - 1; i >= 0; i--) {
+		const n = visNodes[i]
+		const r = radius(n) + 4 / view.k
+		const dx = p.x - n.x
+		const dy = p.y - n.y
+		if (dx * dx + dy * dy <= r * r) return n
+		if ((ui.labels || groups.length || n === ui.selected) && dx > 0 && dx < radius(n) + 6 + labelWidth(n) && Math.abs(dy) < 8) return n
+	}
+	return null
+}
+
+let drag = null
+canvas.addEventListener('pointerdown', (ev) => {
+	if (!G) return
+	canvas.setPointerCapture(ev.pointerId)
+	const p = toWorld(ev)
+	const n = hit(p)
+	drag = n
+		? { node: n, dx: n.x - p.x, dy: n.y - p.y, sx: p.sx, sy: p.sy, moved: false }
+		: { sx: p.sx, sy: p.sy, ox: view.x, oy: view.y, moved: false }
+	canvas.classList.add('dragging')
+})
+canvas.addEventListener('pointermove', (ev) => {
+	if (!G) return
+	const p = toWorld(ev)
+	if (drag) {
+		if (Math.abs(p.sx - drag.sx) + Math.abs(p.sy - drag.sy) > 3) drag.moved = true
+		if (!drag.moved) return
+		if (drag.node) {
+			drag.node.x = p.x + drag.dx
+			drag.node.y = p.y + drag.dy
+			drag.node.fixed = true
+			if (ui.layout === 'force' && !isGroups()) alpha = Math.max(alpha, 0.2)
+		} else {
+			view.x = drag.ox + (p.sx - drag.sx)
+			view.y = drag.oy + (p.sy - drag.sy)
+		}
+		redraw()
+		return
+	}
+	const n = hit(p)
+	if (n !== ui.hovered) {
+		ui.hovered = n
+		canvas.classList.toggle('over-node', !!n)
+		redraw()
+	}
+})
+const endDrag = () => {
+	if (!drag) return
+	if (!drag.moved) select(drag.node ?? null)
+	if (drag.node && ui.layout === 'force') drag.node.fixed = false
+	drag = null
+	canvas.classList.remove('dragging')
+}
+canvas.addEventListener('pointerup', endDrag)
+canvas.addEventListener('pointercancel', endDrag)
+canvas.addEventListener('pointerleave', () => { if (!drag && ui.hovered) { ui.hovered = null; redraw() } })
+canvas.addEventListener('dblclick', (ev) => {
+	const n = G && hit(toWorld(ev))
+	if (n) setFocus(n.orig.id)
+})
+canvas.addEventListener('wheel', (ev) => {
+	ev.preventDefault()
+	const p = toWorld(ev)
+	const k = Math.min(4, Math.max(0.08, view.k * Math.exp(-ev.deltaY * 0.0015)))
+	view.x = p.sx - p.x * k
+	view.y = p.sy - p.y * k
+	view.k = k
+	redraw()
+}, { passive: false })
+window.addEventListener('resize', redraw)
+window.addEventListener('keydown', (ev) => {
+	if (!G || ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return
+	if (ui.view === 'drill') {
+		// Escape / Backspace go up one level
+		if ((ev.key === 'Escape' || ev.key === 'Backspace') && ui.trail.length) {
+			ev.preventDefault()
+			ui.trail = ui.trail.slice(0, -1)
+			openTrail()
+		}
+		return
+	}
+	if (ev.key !== 'Escape') return
+	if (ui.focus) setFocus(null)
+	else select(null)
+})
+
+function select(n, { center = false } = {}) {
+	if (n && isGroups()) {
+		// An original picked from a list: jump to its first copy in the groups, if it's shown at all
+		if (n.orig === n) n = visNodes.find((c) => c.orig === n) ?? n
+	} else if (n && !visNodes.includes(n)) {
+		n = n.orig
+		// Bring hidden nodes back into view instead of selecting something invisible
+		ui.hiddenTypes.delete(n.type)
+		if (ui.focus) ui.focus = n.id
+		relayout(false)
+		renderSidebar()
+	}
+	ui.selected = n
+	history.replaceState(null, '', n ? `#${encodeURIComponent(n.id)}` : location.pathname + location.search)
+	if (n && center && visNodes.includes(n)) centerOn(n)
+	renderDetails()
+	redraw()
+}
+
+function setFocus(id) {
+	ui.focus = id
+	if (id) ui.selected = G.byId.get(id)
+	relayout()
+	renderSidebar()
+	renderDetails()
+}
+
+// ---------- Drill-down ----------
+
+// One level at a time: the preset's roots first, then only the direct children of whatever you open
+
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
+const categoryOf = (n) => (n.category ? G.categories[n.category] : null)
+
+// Splits nodes into category buckets in the order categories are defined; uncategorized go last
+function byCategory(nodes) {
+	const buckets = new Map()
+	for (const n of nodes) {
+		const key = n.category ?? ''
+		if (!buckets.has(key)) buckets.set(key, [])
+		buckets.get(key).push(n)
+	}
+	return [...buckets]
+		.map(([key, items]) => ({ key, cat: G.categories[key] ?? { label: 'Other', color: '#71717a', order: Infinity, description: '' }, items }))
+		.sort((a, b) => a.cat.order - b.cat.order)
+}
+
+const chip = (n) => {
+	const c = categoryOf(n)
+	return `<span${c ? ` style="box-shadow:inset 3px 0 ${c.color}" title="${esc(c.label)}"` : ''}>${esc(n.label)}</span>`
+}
+
+function drillCard(n, cfg, { sub = '', chips = [] } = {}) {
+	const t = G.types[n.type]
+	const c = categoryOf(n)
+	const color = c?.color ?? t.color
+	const count = n.out.filter((e) => followed(e, cfg)).length
+	return `<button class="card" data-drill="${esc(n.id)}" style="--c:${color}">
+		<div class="card-top"><span class="dot" style="background:${t.color}"></span><b>${esc(n.label)}</b>${n.notes.length ? '<span class="warn" title="Has notes">⚠</span>' : ''}<span class="count">${count ? `${count} ›` : ''}</span></div>
+		<div class="card-meta">${esc(t.label)}${c ? ` · <span style="color:${c.color}">${esc(c.label)}</span>` : ''}${sub ? ` · ${esc(sub)}` : ''}</div>
+		${n.description ? `<div class="card-desc">${esc(n.description)}</div>` : ''}
+		${chips.length ? `<div class="chips">${chips.map(chip).join('')}</div>` : ''}
+	</button>`
+}
+
+// Relations grouped by type (in the order the graph defines them), as card grids
+function edgeSections(edges, cfg, dir, tag = 'h3') {
+	const byType = new Map(Object.keys(G.edgeTypes).map((k) => [k, []]))
+	for (const e of edges) byType.get(e.type).push(e)
+	return [...byType]
+		.filter(([, list]) => list.length)
+		.map(([type, list]) => {
+			const label = `${dir === 'in' ? '← ' : ''}${cap(G.edgeTypes[type].label)} (${list.length})`
+			return `<${tag}>${esc(label)}</${tag}><div class="cards">${list.map((e) => drillCard(dir === 'in' ? e.s : e.t, cfg, { sub: e.label })).join('')}</div>`
+		})
+		.join('')
+}
+
+function renderDrill() {
+	const el = $('#drill')
+	if (!G || ui.view !== 'drill') return
+	const cfg = presetConfig()
+	const trail = ui.trail.map((id) => G.byId.get(id)).filter(Boolean)
+	const crumbs = `<nav class="crumbs"><button data-crumb="-1" class="${trail.length ? '' : 'cur'}">${esc(cfg.p.label ?? 'Start')}</button>${
+		trail.map((n, i) => `<span>›</span><button data-crumb="${i}" class="${i === trail.length - 1 ? 'cur' : ''}">${esc(n.label)}</button>`).join('')
+	}</nav>`
+
+	if (!trail.length) {
+		const depth = cfg.p.depth ?? 3
+		const cards = (roots) => `<div class="cards">${roots.map((r) => {
+			const chips = attachments(r, reach(r, cfg, depth).children, cfg).flatMap((a) => a.items)
+			return drillCard(r, cfg, { chips })
+		}).join('')}</div>`
+		// Starting cards that carry categories always get one section (and line) per category
+		const body = cfg.p.groupBy === 'category' || cfg.roots.some((r) => r.category)
+			? byCategory(cfg.roots).map(({ cat, items }) => `
+				<section class="cat-section" style="--c:${cat.color}">
+					<h3>${esc(cat.label)} <span class="muted">(${items.length})</span></h3>
+					${cat.description ? `<p class="muted small">${esc(cat.description)}</p>` : ''}
+					${cards(items)}
+				</section>`).join('')
+			: cards(cfg.roots)
+		el.innerHTML = crumbs + `<p class="muted drill-head">${esc(cfg.p.description || 'Pick a starting point.')}</p>${body}`
+		return
+	}
+
+	const n = trail[trail.length - 1]
+	const t = G.types[n.type]
+	const main = n.out.filter((e) => followed(e, cfg))
+	const other = n.out.filter((e) => !followed(e, cfg))
+	const attached = cfg.rootSet.has(n) ? attachments(n, reach(n, cfg, cfg.p.depth ?? 3).children, cfg) : []
+
+	el.innerHTML = crumbs + `
+		<div class="drill-head">
+			<span class="chip"><span class="dot" style="background:${t.color}"></span>${esc(t.label)}</span>
+			${categoryOf(n) ? `<span class="chip"><span class="dot" style="background:${categoryOf(n).color}"></span>${esc(categoryOf(n).label)}</span>` : ''}
+			<h1>${esc(n.label)}</h1>
+			${n.file ? `<p class="mono muted">${esc(n.file)}</p>` : ''}
+			${n.description ? `<p>${esc(n.description)}</p>` : ''}
+			${n.notes.length ? `<ul class="notes">${n.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+			<button class="btn" data-show-map="${esc(n.id)}">Show on map</button>
+		</div>
+		${attached.map((a) => `<h3>${esc(a.label)} (${a.items.length})</h3><div class="cards">${a.items.map((x) => drillCard(x, cfg)).join('')}</div>`).join('')}
+		${main.length ? edgeSections(main, cfg, 'out') : ''}
+		${!main.length && other.length ? edgeSections(other, cfg, 'out') : ''}
+		${main.length && other.length ? `<details><summary>More relations (${other.length})</summary>${edgeSections(other, cfg, 'out', 'h4')}</details>` : ''}
+		${!main.length && !other.length ? '<p class="muted">Nothing further from here.</p>' : ''}
+		${n.in.length ? `<details><summary>Used by (${n.in.length})</summary>${edgeSections(n.in, cfg, 'in', 'h4')}</details>` : ''}
+		${Object.keys(n.data).length ? `<details><summary>Properties</summary><div class="tree">${Object.entries(n.data).map(([k, v]) => tree(v, k, 0)).join('')}</div></details>` : ''}`
+}
+
+function drillTo(n) {
+	const cfg = presetConfig()
+	const i = ui.trail.indexOf(n.id)
+	if (i >= 0) ui.trail = ui.trail.slice(0, i + 1)
+	else if (cfg.rootSet.has(n)) ui.trail = [n.id]
+	else ui.trail = [...ui.trail, n.id]
+	openTrail()
+}
+
+// Jump to a node from anywhere (search, issues, hash): trail = shortest path from a root, if one exists
+function drillPath(n) {
+	const cfg = presetConfig()
+	const parent = new Map(cfg.roots.map((r) => [r, null]))
+	let frontier = [...cfg.roots]
+	while (frontier.length && !parent.has(n)) {
+		const next = []
+		for (const m of frontier) {
+			if (!cfg.rootSet.has(m) || parent.get(m) === null) {
+				for (const e of m.out) {
+					if (!followed(e, cfg) || parent.has(e.t)) continue
+					parent.set(e.t, m)
+					next.push(e.t)
+				}
+			}
+		}
+		frontier = next
+	}
+	const path = []
+	for (let m = parent.has(n) ? n : null; m; m = parent.get(m)) path.unshift(m.id)
+	ui.trail = path.length ? path : [n.id]
+	openTrail()
+}
+
+function openTrail() {
+	const last = G.byId.get(ui.trail[ui.trail.length - 1])
+	ui.selected = last ?? null
+	history.replaceState(null, '', last ? `#${encodeURIComponent(last.id)}` : location.pathname + location.search)
+	renderDrill()
+	$('#drill').scrollTop = 0
+}
+
+function setView(view) {
+	ui.view = view
+	$('#app').classList.toggle('drill', view === 'drill')
+	savePrefs()
+	if (view === 'drill') {
+		if (ui.selected) drillPath(ui.selected.orig)
+		else renderDrill()
+	} else {
+		relayout()
+		if (ui.selected) select(ui.selected.orig, { center: true })
+	}
+	renderSidebar()
+}
+
+// ---------- Panels ----------
+
+function nodeButton(n, sub = '') {
+	return `<button data-node="${esc(n.id)}"><span class="dot" style="background:${G.types[n.type].color}"></span><span>${esc(n.label)}</span>${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</button>`
+}
+
+function legend(map, hidden, counts, kind) {
+	return Object.entries(map)
+		.filter(([k]) => counts[k])
+		.map(([k, t]) => `<label><input type="checkbox" data-${kind}="${esc(k)}" ${hidden.has(k) ? '' : 'checked'}><span class="${kind === 'type' ? 'dot' : 'line'}" style="background:${t.color}"></span>${esc(t.label)}<span class="count">${counts[k]}</span></label>`)
+		.join('')
+}
+
+function renderSidebar() {
+	if (!G) return
+	$('#title').textContent = G.meta.name || 'Graph Viewer'
+	$('#subtitle').textContent = G.meta.description || ''
+	const preset = currentPreset()
+	$('#presets').innerHTML = G.presets.map((p) => `<button class="btn ${p === preset ? 'on' : ''}" data-preset="${esc(p.id)}">${esc(p.label ?? p.id)}</button>`).join('')
+	$('#presetDesc').textContent = preset.description || ''
+	$('#layoutSeg').style.display = isGroups() ? 'none' : ''
+	document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === ui.view))
+	$('#mapControls').style.display = ui.view === 'drill' ? 'none' : ''
+	$('#focusBar').style.display = ui.view === 'drill' ? 'none' : ''
+
+	const showing = isGroups() ? `${groups.length} groups · ${visNodes.length} items` : `showing ${visNodes.length}/${visEdges.length}`
+	$('#stats').innerHTML = `${G.nodes.length} nodes · ${G.edges.length} relations · ${showing}` +
+		(G.warnings.length ? `<br><span style="color:var(--warn)" title="${esc(G.warnings.join('\n'))}">${G.warnings.length} parse warning(s)</span>` : '') +
+		(G.source === 'last session'
+			? `<br><span style="color:var(--warn)">Showing a copy remembered from an earlier visit — it may be out of date. Use <b>Open file…</b> to load the current ${esc(SRC)}.</span>`
+			: '')
+
+	// A grouped preset with `include` only ever shows those types, so only offer those
+	const offered = isGroups() && preset.include
+		? new Set([...preset.include, ...[].concat(preset.attach || []).flatMap((a) => a.types || []), ...(preset.roots?.types || []), ...(preset.roots?.ids || [preset.roots].flat()).map((id) => G.byId.get(String(id))?.type)])
+		: null
+	const typeCounts = {}
+	G.nodes.forEach((n) => {
+		if (offered && !offered.has(n.type)) return
+		typeCounts[n.type] = (typeCounts[n.type] || 0) + 1
+	})
+	const edgeCounts = {}
+	G.edges.forEach((e) => (edgeCounts[e.type] = (edgeCounts[e.type] || 0) + 1))
+	$('#types').innerHTML = legend(G.types, ui.hiddenTypes, typeCounts, 'type')
+	$('#edgeTypes').innerHTML = legend(G.edgeTypes, ui.hiddenEdgeTypes, edgeCounts, 'edge')
+
+	document.querySelectorAll('[data-layout]').forEach((b) => b.classList.toggle('on', b.dataset.layout === ui.layout))
+	$('#labels').checked = ui.labels
+	$('#allEdges').checked = ui.allEdges
+
+	const f = ui.focus && G.byId.get(ui.focus)
+	$('#focusBar').innerHTML = f && isGroups()
+		? `<div class="focus-bar"><div class="small">Only groups containing <b>${esc(f.label)}</b></div>
+			<div class="row" style="margin-top:6px"><button class="btn" data-clear-focus>Clear</button></div></div>`
+		: f
+		? `<div class="focus-bar"><div class="small">Focused on <b>${esc(f.label)}</b></div>
+			<div class="row" style="margin-top:6px"><span class="small muted">Depth</span><div class="seg">${[1, 2, 3, 99].map((d) => `<button class="btn ${ui.depth === d ? 'on' : ''}" data-depth="${d}">${d === 99 ? '∞' : d}</button>`).join('')}</div>
+			<button class="btn" data-clear-focus>Clear</button></div></div>`
+		: ''
+
+	const issues = G.nodes.filter((n) => n.notes.length)
+	$('#issuesTitle').firstChild.textContent = `Notes & issues (${issues.length}) `
+	$('#issues').innerHTML = issues.map((n) => nodeButton(n, n.notes[0])).join('') || '<p class="muted small">None</p>'
+	renderResults()
+}
+
+function renderResults() {
+	const m = searchMatches()
+	$('#results').innerHTML = m
+		? [...m].slice(0, 20).map((n) => nodeButton(n, G.types[n.type].label)).join('') || '<p class="muted small">No matches</p>'
+		: ''
+}
+
+function tree(val, key, depth) {
+	const k = key != null ? `<span class="k">${esc(key)}</span>: ` : ''
+	if (val === null || typeof val !== 'object') {
+		const str = String(val)
+		if (G.byId.has(str)) return `<div class="kv">${k}<a data-node="${esc(str)}">${esc(str)}</a></div>`
+		const cls = typeof val === 'string' ? 's' : typeof val === 'number' ? 'n' : 'b'
+		return `<div class="kv">${k}<span class="${cls}">${esc(typeof val === 'string' ? `"${val}"` : str)}</span></div>`
+	}
+	const entries = Array.isArray(val) ? val.map((v, i) => [i, v]) : Object.entries(val)
+	const sum = Array.isArray(val) ? `[${entries.length}]` : `{${entries.length}}`
+	return `<details ${depth < 2 ? 'open' : ''}><summary>${k}<span class="muted">${sum}</span></summary>${entries.map(([ck, cv]) => tree(cv, ck, depth + 1)).join('')}</details>`
+}
+
+function relations(edges, dir) {
+	const groups = new Map()
+	for (const e of edges) {
+		if (!groups.has(e.type)) groups.set(e.type, [])
+		groups.get(e.type).push(e)
+	}
+	return [...groups].map(([type, list]) => {
+		const t = G.edgeTypes[type]
+		const head = `<div class="rel-group"><span class="line" style="background:${t.color}"></span> ${dir === 'out' ? '→' : '←'} ${esc(t.label)} (${list.length})</div>`
+		return head + list.map((e) => nodeButton(dir === 'out' ? e.t : e.s, e.label)).join('')
+	}).join('')
+}
+
+function renderDetails() {
+	const n = ui.selected
+	const el = $('#details')
+	if (!G || !n) {
+		el.innerHTML = '<p class="muted">Select a node to see its details and relations.</p>'
+		return
+	}
+	const t = G.types[n.type]
+	// In grouped presets, list every group this node shows up in (e.g. all pages using a component)
+	const appears = groups
+		.map((g) => [g, visNodes.find((c) => c.group === g && c.orig === n.orig)])
+		.filter(([, c]) => c)
+	const appearsHtml = isGroups()
+		? `<h2>Appears in (${appears.length}/${groups.length})</h2><div class="list">${
+			appears.map(([g, c]) => `<button data-vis="${visNodes.indexOf(c)}"><span class="dot" style="background:${G.types[g.root.type].color}"></span><span>${esc(g.label)}</span><span class="sub">${c.via ? esc(G.edgeTypes[c.via.type].label) : g.root === n.orig ? 'root' : 'related'}</span></button>`).join('') || '<p class="muted small">Not shown in this preset</p>'
+		}</div>`
+		: ''
+	el.innerHTML = `
+		<span class="chip"><span class="dot" style="background:${t.color}"></span>${esc(t.label)}</span>
+		<h1 style="margin-top:8px">${esc(n.label)}</h1>
+		<p class="mono muted">${esc(n.id)}</p>
+		${n.file ? `<p class="mono">📄 ${esc(n.file)}</p>` : ''}
+		${n.description ? `<p>${esc(n.description)}</p>` : ''}
+		${n.notes.length ? `<ul class="notes">${n.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+		<div class="row" style="margin:10px 0">
+			<button class="btn" data-focus="${esc(n.id)}">${isGroups() ? 'Only groups with this' : 'Focus neighbourhood'}</button>
+			${visNodes.includes(n) ? `<button class="btn" data-vis="${visNodes.indexOf(n)}">Center</button>` : ''}
+		</div>
+		${appearsHtml}
+		${Object.keys(n.data).length ? `<h2>Properties</h2><div class="tree">${Object.entries(n.data).map(([k, v]) => tree(v, k, 0)).join('')}</div>` : ''}
+		<h2>Outgoing (${n.out.length})</h2>
+		<div class="list">${relations(n.out, 'out') || '<p class="muted small">None</p>'}</div>
+		<h2>Incoming (${n.in.length})</h2>
+		<div class="list">${relations(n.in, 'in') || '<p class="muted small">None</p>'}</div>
+		<h2>Raw</h2>
+		<div class="tree"><details><summary><span class="muted">source JSON</span></summary><pre class="mono" style="white-space:pre-wrap">${esc(JSON.stringify(n.raw, null, 2))}</pre></details></div>`
+}
+
+// Delegated clicks for node links, legend toggles and view buttons
+document.addEventListener('click', (ev) => {
+	const b = ev.target.closest('[data-node],[data-drill],[data-crumb],[data-show-map],[data-view],[data-vis],[data-preset],[data-focus],[data-center],[data-layout],[data-depth],[data-clear-focus],[data-all],[data-none]')
+	if (!b || !G) return
+	const d = b.dataset
+	if (d.drill) drillTo(G.byId.get(d.drill))
+	else if (d.crumb) { ui.trail = ui.trail.slice(0, Number(d.crumb) + 1); openTrail() }
+	else if (d.showMap) { ui.selected = G.byId.get(d.showMap); setView('map') }
+	else if (d.view) setView(d.view)
+	else if (d.node && ui.view === 'drill') drillPath(G.byId.get(d.node))
+	else if (d.node) select(G.byId.get(d.node), { center: true })
+	else if (d.vis) select(visNodes[Number(d.vis)], { center: true })
+	else if (d.preset) applyPreset(d.preset)
+	else if (d.focus) setFocus(d.focus)
+	else if (d.center) centerOn(G.byId.get(d.center))
+	else if (d.layout) { ui.layout = d.layout; savePrefs(); relayout(); renderSidebar() }
+	else if (d.depth) { ui.depth = Number(d.depth); relayout(); renderSidebar() }
+	else if ('clearFocus' in d) setFocus(null)
+	else if (d.all || d.none) {
+		const set = (d.all || d.none) === 'types' ? ui.hiddenTypes : ui.hiddenEdgeTypes
+		const keys = Object.keys((d.all || d.none) === 'types' ? G.types : G.edgeTypes)
+		set.clear()
+		if (d.none) keys.forEach((k) => set.add(k))
+		savePrefs(); relayout(); renderSidebar()
+	}
+})
+document.addEventListener('change', (ev) => {
+	const d = ev.target.dataset
+	if (!G || !(d.type || d.edge)) return
+	const set = d.type ? ui.hiddenTypes : ui.hiddenEdgeTypes
+	const key = d.type ?? d.edge
+	ev.target.checked ? set.delete(key) : set.add(key)
+	savePrefs()
+	relayout()
+	renderSidebar()
+})
+$('#labels').addEventListener('change', (ev) => { ui.labels = ev.target.checked; savePrefs(); redraw() })
+$('#allEdges').addEventListener('change', (ev) => { ui.allEdges = ev.target.checked; savePrefs(); redraw() })
+$('#fitBtn').addEventListener('click', fitView)
+$('#search').addEventListener('input', (ev) => { ui.search = ev.target.value; renderResults(); redraw() })
+
+// ---------- Loading ----------
+
+let savedPreset = null
+
+function savePrefs() {
+	storage.set(LS_PREFS, JSON.stringify({ view: ui.view, preset: ui.preset, layout: ui.layout, labels: ui.labels, allEdges: ui.allEdges }))
+}
+
+function loadPrefs() {
+	try {
+		const p = JSON.parse(storage.get(LS_PREFS))
+		if (!p) return
+		ui.layout = p.layout === 'force' ? 'force' : 'layered'
+		ui.labels = p.labels !== false
+		ui.allEdges = p.allEdges === true
+		ui.view = p.view === 'map' ? 'map' : 'drill'
+		savedPreset = p.preset ?? null
+	} catch {}
+}
+
+// View presets set the type filters (showTypes / hideTypes, showEdgeTypes / hideEdgeTypes) and layout;
+// grouped presets start unfiltered and pick their nodes through roots / follow / include
+function applyPreset(id) {
+	const p = G.presets.find((x) => x.id === id) ?? G.presets[0]
+	const keep = (all, show, hide) => new Set(show ? all.filter((k) => !show.includes(k)) : hide || [])
+	ui.preset = p.id
+	ui.focus = null
+	ui.trail = []
+	ui.hiddenTypes = p.mode === 'groups' ? new Set() : keep(Object.keys(G.types), p.showTypes, p.hideTypes)
+	ui.hiddenEdgeTypes = p.mode === 'groups' ? new Set() : keep(Object.keys(G.edgeTypes), p.showEdgeTypes, p.hideEdgeTypes)
+	if (p.layout === 'force' || p.layout === 'layered') ui.layout = p.layout
+	savePrefs()
+	relayout()
+	renderSidebar()
+	select(ui.selected?.orig ?? null)
+}
+
+function load(text, source) {
+	$('#error').textContent = ''
+	try {
+		const raw = JSON.parse(text)
+		if (!raw || typeof raw !== 'object') throw new Error('Top level must be an object')
+		G = normalize(raw)
+		G.source = source
+	} catch (err) {
+		$('#error').textContent = `Couldn't load ${source}: ${err.message}`
+		return false
+	}
+	if (text.length < 4_000_000) storage.set(LS_GRAPH, text)
+	ui.selected = null
+	ui.hovered = null
+	$('#empty').classList.remove('show')
+	const fromHash = G.byId.get(decodeURIComponent(location.hash.slice(1)))
+	const wanted = [new URLSearchParams(location.search).get('preset'), savedPreset, G.defaultPreset].find((id) => id != null && G.presets.some((p) => p.id === String(id)))
+	applyPreset(wanted != null ? String(wanted) : G.presets[0].id)
+	if (fromHash && ui.view === 'drill') drillPath(fromHash)
+	else if (fromHash) select(fromHash, { center: true })
+	return true
+}
+
+async function loadFromUrl() {
+	try {
+		const res = await fetch(SRC, { cache: 'no-store' })
+		if (!res.ok) throw new Error(`HTTP ${res.status}`)
+		return load(await res.text(), SRC)
+	} catch {
+		return false
+	}
+}
+
+const readFile = (file) => file.text().then((t) => load(t, file.name))
+$('#openBtn').addEventListener('click', () => $('#fileInput').click())
+$('#fileInput').addEventListener('change', (ev) => { if (ev.target.files[0]) readFile(ev.target.files[0]); ev.target.value = '' })
+$('#pasteBtn').addEventListener('click', () => $('#pasteDialog').showModal())
+$('#pasteDialog').addEventListener('close', () => {
+	if ($('#pasteDialog').returnValue === 'load' && $('#pasteText').value.trim()) load($('#pasteText').value, 'pasted JSON')
+})
+$('#reloadBtn').addEventListener('click', async () => {
+	if (!(await loadFromUrl())) $('#error').textContent = `Couldn't fetch ${SRC} — open the page through a local server (file:// blocks fetch) or use Open file…`
+})
+
+let dragDepth = 0
+window.addEventListener('dragenter', (ev) => { ev.preventDefault(); dragDepth++; $('#drop').classList.add('show') })
+window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('#drop').classList.remove('show') } })
+window.addEventListener('dragover', (ev) => ev.preventDefault())
+window.addEventListener('drop', (ev) => {
+	ev.preventDefault()
+	dragDepth = 0
+	$('#drop').classList.remove('show')
+	const file = ev.dataTransfer.files[0]
+	if (file) readFile(file)
+})
+
+async function boot() {
+	loadPrefs()
+	if (new URLSearchParams(location.search).get('view') === 'map') ui.view = 'map'
+	$('#app').classList.toggle('drill', ui.view === 'drill')
+	requestAnimationFrame(loop)
+	if (await loadFromUrl()) return
+	const last = storage.get(LS_GRAPH)
+	if (last && load(last, 'last session')) return
+	$('#empty').classList.add('show')
+}
+boot()
+</script>
+</body>
+</html>
