@@ -39,7 +39,8 @@ export default defineConfig({
 		{
 			command: `npx vite --port ${WEB_PORT} --strictPort`,
 			url: `http://localhost:${WEB_PORT}`,
-			env: { API_PROXY_TARGET: `http://127.0.0.1:${API_PORT}` },
+			// E2E turns off the Vue devtools overlay, which covers buttons at the bottom of the screen
+			env: { API_PROXY_TARGET: `http://127.0.0.1:${API_PORT}`, E2E: '1' },
 			reuseExistingServer,
 		},
 	],

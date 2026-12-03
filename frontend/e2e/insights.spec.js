@@ -88,7 +88,7 @@ test.describe('Calendar heatmap', () => {
 		await expect(previous).toContainText(`${fmt(62 / daysInLastMonth)}/day`)
 	})
 
-	test('tapping a day opens its expenses', async ({ authedPage: page, account }) => {
+	test('days are read-only', async ({ authedPage: page, account }) => {
 		const category = await account.createCategory('Food', '🍔')
 		const day = dayOfMonth(-1, 15)
 		await account.createExpense({
@@ -97,32 +97,17 @@ test.describe('Calendar heatmap', () => {
 			category: category._id,
 			createdAt: day,
 		})
-		await account.createExpense({
-			title: 'Snacks',
-			amount: 5,
-			category: category._id,
-			createdAt: day,
-		})
 		await page.goto('/calendar')
+		await expect(page.getByText('25.00 USD')).toBeVisible()
 
-		await page.locator(`[data-date="${isoDay(day)}"]`).click()
-		const dialog = sheet(page)
-		const label = day.toLocaleDateString('en-US', {
-			weekday: 'long',
-			month: 'long',
-			day: 'numeric',
-			timeZone: 'UTC',
-		})
-		await expect(dialog.getByText(label)).toBeVisible()
-		await expect(dialog.getByText(`${fmt(30)} USD`)).toBeVisible()
-		await expect(dialog.getByText('Groceries')).toBeVisible()
-		await expect(dialog.getByText('Snacks')).toBeVisible()
-
-		await dialog.getByRole('button', { name: 'Close' }).click()
-		await expect(dialog).toBeHidden()
-
-		await page.locator(`[data-date="${isoDay(dayOfMonth(-1, 10))}"]`).click()
-		await expect(sheet(page).getByText('No expenses')).toBeVisible()
+		const cell = page.locator(`[data-date="${isoDay(day)}"]`)
+		await expect(cell).not.toHaveCSS('cursor', 'pointer')
+		await cell.click()
+		// Give a sheet time to open if the tap were still handled
+		await page.waitForTimeout(400)
+		await expect(sheet(page)).toBeHidden()
+		await expect(page.getByText('Groceries')).toBeHidden()
+		await expect(page).toHaveURL(/\/calendar$/)
 	})
 
 	test('loads older months when scrolling up', async ({ authedPage: page, account }) => {

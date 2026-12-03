@@ -68,7 +68,7 @@ const weekEndDate = computed(() => days.value[days.value.length - 1]?.date ?? nu
 				size="icon"
 				rounded="full"
 				aria-label="Add expense this week"
-				@click="$emit('add-manual-expense', new Date().toISOString(), true)"
+				@click="$emit('add-manual-expense', new Date().toISOString())"
 			>
 				<PlusIcon />
 			</AppButton>

@@ -104,8 +104,6 @@ export const useExpensesStore = defineStore('expenses', {
 			currentPage: 1,
 			isLoadingCalendar: false,
 			calendarTotals: cache.calendarTotals || {},
-			dayExpenses: {},
-			isLoadingDayExpenses: false,
 		}
 	},
 
@@ -321,7 +319,7 @@ export const useExpensesStore = defineStore('expenses', {
 		},
 
 		/**
-		 * Apply an expense to the local list, calendar totals and day cache
+		 * Apply an expense to the local list and calendar totals
 		 */
 		applyAdded(expense) {
 			// A fetch racing an offline sync may have brought this expense in already; keep one copy.
@@ -330,33 +328,20 @@ export const useExpensesStore = defineStore('expenses', {
 			const dateKey = localDateKey(expense.createdAt)
 			this.calendarTotals[dateKey] =
 				(this.calendarTotals[dateKey] || 0) + (expense.defaultCurrencyAmount || 0)
-			if (this.dayExpenses[dateKey]) {
-				this.dayExpenses[dateKey] = mergeExpenses(this.dayExpenses[dateKey], [expense])
-			}
 		},
 
 		/**
-		 * Remove an expense from the local list, calendar totals and day cache
+		 * Remove an expense from the local list and calendar totals
 		 */
 		applyRemoved(expense) {
 			this.allExpenses = this.allExpenses.filter((e) => e._id !== expense._id)
 			const dateKey = localDateKey(expense.createdAt)
 			this.calendarTotals[dateKey] =
 				(this.calendarTotals[dateKey] || 0) - (expense.defaultCurrencyAmount || 0)
-			if (this.dayExpenses[dateKey]) {
-				this.dayExpenses[dateKey] = this.dayExpenses[dateKey].filter(
-					(e) => e._id !== expense._id,
-				)
-			}
 		},
 
 		findExpense(id) {
-			return (
-				this.allExpenses.find((e) => e._id === id) ||
-				Object.values(this.dayExpenses)
-					.flat()
-					.find((e) => e._id === id)
-			)
+			return this.allExpenses.find((e) => e._id === id)
 		},
 
 		/**
@@ -515,27 +500,6 @@ export const useExpensesStore = defineStore('expenses', {
 			} catch (err) {
 				console.error(err)
 				return 0
-			}
-		},
-
-		async fetchDayExpenses(dateKey) {
-			if (this.dayExpenses[dateKey]) return this.dayExpenses[dateKey]
-			this.isLoadingDayExpenses = true
-			try {
-				const [y, m, d] = dateKey.split('-').map(Number)
-				const startDate = new Date(y, m - 1, d, 0, 0, 0, 0).toISOString()
-				const endDate = new Date(y, m - 1, d, 23, 59, 59, 999).toISOString()
-				const response = await axiosIns.get('/expenses', {
-					params: { startDate, endDate, limit: 500 },
-				})
-				this.dayExpenses[dateKey] = response.data.expenses
-				return this.dayExpenses[dateKey]
-			} catch (err) {
-				console.error(err)
-				this.error = err.response?.data?.message || 'Failed to fetch day expenses'
-				return []
-			} finally {
-				this.isLoadingDayExpenses = false
 			}
 		},
 

@@ -8,25 +8,20 @@ const props = defineProps({
 	isFuture: { type: Boolean, default: false },
 	isToday: { type: Boolean, default: false },
 	empty: { type: Boolean, default: false },
-	clickable: { type: Boolean, default: false },
 	showAmount: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['click'])
-
 const { intensityClass, fmtCompact } = useHeatmapIntensity()
 
-const cellClass = computed(() => [
+const cellClass = computed(() =>
 	props.empty ? 'invisible' : intensityClass(props.amount, props.isFuture, props.maxAmount),
-	props.clickable && !props.isFuture && !props.empty ? 'cursor-pointer active:scale-90' : '',
-])
+)
 </script>
 
 <template>
 	<div
 		class="flex-1 aspect-square rounded-xl mx-0.5 transition-colors relative"
 		:class="cellClass"
-		@click="!empty && !isFuture && emit('click')"
 	>
 		<div
 			v-if="isToday"

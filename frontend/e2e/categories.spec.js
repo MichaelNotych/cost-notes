@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures'
-import { toast } from './helpers'
+import { sheet, toast } from './helpers'
 
 test.describe('Category management', () => {
 	test('creates a category', async ({ authedPage: page, account }) => {
@@ -7,19 +7,23 @@ test.describe('Category management', () => {
 		await expect(page.getByRole('heading', { name: 'Categories' })).toBeVisible()
 
 		await page.getByRole('button', { name: 'Create category' }).click()
+		await expect(sheet(page).getByText('New category')).toBeVisible()
 		await page.getByPlaceholder('🏷️').fill('🛒')
 		await page.getByPlaceholder('Category name').fill('Groceries')
 		await page.getByRole('button', { name: 'Create', exact: true }).click()
 
 		await expect(toast(page, 'Category added successfully')).toBeVisible()
+		await expect(sheet(page)).toBeHidden()
 		await expect(page.getByText('Groceries')).toBeVisible()
-		await expect(page.getByRole('button', { name: 'Create category' })).toBeVisible()
 
 		const [saved] = await account.getCategories()
 		expect(saved).toMatchObject({ name: 'Groceries', emoji: '🛒' })
 	})
 
-	test('validates and can cancel the create form', async ({ authedPage: page, account }) => {
+	test('validates the create form and starts fresh when reopened', async ({
+		authedPage: page,
+		account,
+	}) => {
 		await page.goto('/settings')
 		await page.getByRole('button', { name: 'Create category' }).click()
 		const create = page.getByRole('button', { name: 'Create', exact: true })
@@ -38,8 +42,13 @@ test.describe('Category management', () => {
 		await expect(page.getByText('Name is required')).toBeVisible()
 		expect(await account.getCategories()).toHaveLength(0)
 
-		await page.getByRole('button', { name: 'Cancel' }).click()
-		await expect(page.getByPlaceholder('Category name')).toBeHidden()
+		await page.getByPlaceholder('Category name').fill('Draft')
+		await sheet(page).getByRole('button', { name: 'Close' }).click()
+		await expect(sheet(page)).toBeHidden()
+
+		await page.getByRole('button', { name: 'Create category' }).click()
+		await expect(page.getByPlaceholder('Category name')).toHaveValue('')
+		await expect(page.getByText('Name is required')).toBeHidden()
 	})
 
 	test('renames and re-emojis a category', async ({ authedPage: page, account }) => {
@@ -47,6 +56,7 @@ test.describe('Category management', () => {
 		await page.goto('/settings')
 
 		await page.getByRole('button', { name: 'Edit category' }).click()
+		await expect(sheet(page).getByText('Edit category')).toBeVisible()
 		await expect(page.getByPlaceholder('Category name')).toHaveValue('Food')
 		await expect(page.getByPlaceholder('🏷️')).toHaveValue('🍔')
 
@@ -55,6 +65,7 @@ test.describe('Category management', () => {
 		await page.getByRole('button', { name: 'Save' }).click()
 
 		await expect(toast(page, 'Category updated successfully')).toBeVisible()
+		await expect(sheet(page)).toBeHidden()
 		await expect(page.getByText('Eating out')).toBeVisible()
 		await expect(page.getByText('🍕')).toBeVisible()
 
@@ -69,15 +80,35 @@ test.describe('Category management', () => {
 		// Dismissing the confirm keeps it
 		page.once('dialog', (dialog) => dialog.dismiss())
 		await page.getByRole('button', { name: 'Edit category' }).click()
-		await page.getByRole('button', { name: 'Delete' }).click()
+		await page.getByRole('button', { name: 'Delete category' }).click()
 		await expect(page.getByPlaceholder('Category name')).toHaveValue('Food')
 
 		page.once('dialog', (dialog) => dialog.accept())
-		await page.getByRole('button', { name: 'Delete' }).click()
+		await page.getByRole('button', { name: 'Delete category' }).click()
 
 		await expect(toast(page, 'Category deleted successfully')).toBeVisible()
 		await expect(page.getByPlaceholder('Category name')).toBeHidden()
 		expect(await account.getCategories()).toHaveLength(0)
+	})
+
+	test('keeps the sheet open with the typed values when saving fails', async ({
+		authedPage: page,
+		account,
+	}) => {
+		await account.createCategory('Food', '🍔')
+		await page.route('**/api/category/*', (route) =>
+			route.request().method() === 'PATCH'
+				? route.fulfill({ status: 500, json: { message: 'Server exploded' } })
+				: route.continue(),
+		)
+		await page.goto('/settings')
+
+		await page.getByRole('button', { name: 'Edit category' }).click()
+		await page.getByPlaceholder('Category name').fill('Eating out')
+		await page.getByRole('button', { name: 'Save' }).click()
+
+		await expect(toast(page, 'Server exploded')).toBeVisible()
+		await expect(page.getByPlaceholder('Category name')).toHaveValue('Eating out')
 	})
 
 	test('new categories show up in the expense form', async ({ authedPage: page }) => {

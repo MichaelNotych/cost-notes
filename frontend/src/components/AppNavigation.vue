@@ -4,9 +4,9 @@ import CalendarIcon from './icons/CalendarIcon.vue'
 import HomeIcon from './icons/HomeIcon.vue'
 import SettingsIcon from './icons/SettingsIcon.vue'
 import PlusIcon from './icons/PlusIcon.vue'
-import ManualExpenseDialog from './ManualExpenseDialog.vue'
+import ExpenseSheet from './ExpenseSheet.vue'
 
-const dialog = ref(null)
+const expenseSheet = ref(null)
 
 const menu = [
 	{
@@ -45,7 +45,7 @@ const menu = [
 
 		<!-- Center add button -->
 		<button
-			@click="dialog.open()"
+			@click="expenseSheet.openNew()"
 			class="flex items-center justify-center w-14 h-12 -my-1 rounded-2xl bg-sky-600 text-white shadow-md shadow-sky-500/40 transition-transform active:scale-90"
 			aria-label="Add expense"
 		>
@@ -65,5 +65,5 @@ const menu = [
 		</RouterLink>
 	</nav>
 
-	<ManualExpenseDialog ref="dialog" />
+	<ExpenseSheet ref="expenseSheet" />
 </template>

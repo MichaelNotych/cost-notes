@@ -2,9 +2,7 @@
 import { onMounted, onUnmounted, onActivated, computed, ref, nextTick } from 'vue'
 import { useExpensesStore } from '@/stores/expenses'
 import { useNumberFormat } from '@/composables/useNumberFormat'
-import DailyExpense from '@/components/DailyExpense.vue'
 import HeatmapCell from '@/components/HeatmapCell.vue'
-import BottomSheet from '@/components/BottomSheet.vue'
 
 const expensesStore = useExpensesStore()
 const { fmtCompact, formatAmount } = useNumberFormat()
@@ -81,42 +79,9 @@ const monthsData = computed(() =>
 	}),
 )
 
-const selectedDayKey = ref(null)
-const isDayOpen = ref(false)
-
 // Cached totals are shown immediately; the spinner is only for a cold start
 const hasCalendarData = computed(() => Object.keys(dayTotals.value).length > 0)
 const isInitialLoading = computed(() => expensesStore.isLoadingCalendar && !hasCalendarData.value)
-
-const selectedDayExpenses = computed(() => {
-	if (!selectedDayKey.value) return []
-	return expensesStore.dayExpenses[selectedDayKey.value] || []
-})
-
-const isLoadingSelectedDay = computed(
-	() => expensesStore.isLoadingDayExpenses && !expensesStore.dayExpenses[selectedDayKey.value],
-)
-
-const selectedDayTotal = computed(() =>
-	selectedDayExpenses.value.reduce((s, e) => s + (e.defaultCurrencyAmount || 0), 0),
-)
-
-const selectedDayLabel = computed(() => {
-	if (!selectedDayKey.value) return ''
-	const [y, mo, d] = selectedDayKey.value.split('-').map(Number)
-	return new Date(y, mo - 1, d).toLocaleDateString(undefined, {
-		weekday: 'long',
-		month: 'long',
-		day: 'numeric',
-	})
-})
-
-const openDay = async (day) => {
-	if (!day || day.isFuture) return
-	selectedDayKey.value = day.key
-	isDayOpen.value = true
-	await expensesStore.fetchDayExpenses(day.key)
-}
 
 const buildMonthsList = (count, fromYear, fromMonth) =>
 	Array.from({ length: count }, (_, i) => {
@@ -300,8 +265,6 @@ onUnmounted(() => {
 								:is-today="day?.isToday ?? false"
 								:empty="!day"
 								:data-date="day?.key"
-								clickable
-								@click="openDay(day)"
 							/>
 							<div class="w-10 flex items-center justify-end pr-1">
 								<span
@@ -316,34 +279,5 @@ onUnmounted(() => {
 				</div>
 			</div>
 		</template>
-
-		<!-- Day detail sheet -->
-		<BottomSheet v-model="isDayOpen">
-			<template #header>
-				<div>
-					<p class="font-semibold text-white text-sm">{{ selectedDayLabel }}</p>
-					<p class="text-xs text-sky-400 font-mono mt-0.5">
-						{{ formatAmount(selectedDayTotal) }}
-						{{ expensesStore.defaultCurrency }}
-					</p>
-				</div>
-			</template>
-
-			<div class="px-2 pt-1 pb-6">
-				<div v-if="isLoadingSelectedDay" class="flex justify-center py-6">
-					<div
-						class="w-5 h-5 border-2 border-sky-600 border-t-transparent rounded-full animate-spin"
-					></div>
-				</div>
-				<div v-else-if="selectedDayExpenses.length > 0" class="divide-y divide-zinc-700/30">
-					<DailyExpense
-						v-for="expense in selectedDayExpenses"
-						:key="expense._id"
-						:expense="expense"
-					/>
-				</div>
-				<p v-else class="text-center text-zinc-500 text-sm py-6">No expenses</p>
-			</div>
-		</BottomSheet>
 	</div>
 </template>

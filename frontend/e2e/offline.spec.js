@@ -55,6 +55,8 @@ test.describe('Offline queue & auto-sync', () => {
 		await addExpense(page, 'Night bus', '3')
 		await addExpense(page, 'Water', '1')
 		await expect(expenseRow(page, 'Night bus')).toContainText('pending')
+		await expect(expenseRow(page, 'Water')).toContainText('pending')
+		await expect(sheet(page)).toBeHidden()
 
 		await page.reload()
 		await expect(expenseRow(page, 'Night bus')).toContainText('pending')

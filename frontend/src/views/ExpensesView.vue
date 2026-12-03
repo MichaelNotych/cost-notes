@@ -2,26 +2,19 @@
 import { onMounted, ref } from 'vue'
 import { useExpensesStore } from '@/stores/expenses'
 import DailyExpenses from '@/components/DailyExpenses.vue'
-import EditExpenseDialog from '@/components/EditExpenseDialog.vue'
-import ManualExpenseDialog from '@/components/ManualExpenseDialog.vue'
+import ExpenseSheet from '@/components/ExpenseSheet.vue'
 import WeekHeatmap from '@/components/WeekHeatmap.vue'
-import { toast } from '@/plugins/toast'
 
 const expensesStore = useExpensesStore()
 
-const editDialog = ref(null)
-const manualDialog = ref(null)
+const expenseSheet = ref(null)
 
 const handleEdit = (expense) => {
-	if (expense.pending) {
-		toast.info('This expense will be editable once it syncs')
-		return
-	}
-	editDialog.value.open(expense)
+	expenseSheet.value.openEdit(expense)
 }
 
-const handleAddManual = (date, isWeek = false) => {
-	manualDialog.value.open(date, isWeek)
+const handleAddManual = (date) => {
+	expenseSheet.value.openNew(date)
 }
 
 onMounted(async () => {
@@ -63,8 +56,7 @@ onMounted(async () => {
 			</template>
 		</div>
 
-		<EditExpenseDialog ref="editDialog" />
-		<ManualExpenseDialog ref="manualDialog" />
+		<ExpenseSheet ref="expenseSheet" />
 	</div>
 </template>
 
