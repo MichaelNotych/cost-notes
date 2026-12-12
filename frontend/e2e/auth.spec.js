@@ -10,6 +10,16 @@ test.describe('Sign in / Sign up', () => {
 		await expect(nav(page)).toBeHidden()
 	})
 
+	test('shows the landing page to guests on the home page', async ({ page }) => {
+		await page.goto('/')
+		await expect(page).toHaveURL(/\/welcome$/)
+		await expect(page.getByRole('heading', { name: 'Know where your money goes.' })).toBeVisible()
+		await expect(nav(page)).toBeHidden()
+
+		await page.getByRole('link', { name: "Get started — it's free" }).click()
+		await expect(page).toHaveURL(/\/auth$/)
+	})
+
 	test('validates the form before submitting', async ({ page }) => {
 		await page.goto('/auth')
 		await page.getByPlaceholder('email@example.com').fill('not-an-email')
@@ -133,5 +143,34 @@ test.describe('Session & token refresh', () => {
 		await expect(page).toHaveURL(/\/auth$/)
 		await expect(page.getByRole('navigation')).toBeHidden()
 		expect(await page.evaluate(() => localStorage.getItem('cn_user'))).toBeNull()
+	})
+})
+
+test.describe('Log out', () => {
+	test('shows the account and logs out from Settings', async ({ authedPage: page, account }) => {
+		await account.createCategory('Food', '🍔')
+		await page.goto('/settings')
+		await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible()
+		await expect(page.getByText(account.email)).toBeVisible()
+
+		// Cancelling the confirmation keeps the session
+		page.once('dialog', (dialog) => dialog.dismiss())
+		await page.getByRole('button', { name: 'Log out' }).click()
+		await expect(page).toHaveURL(/\/settings$/)
+
+		page.once('dialog', (dialog) => dialog.accept())
+		await page.getByRole('button', { name: 'Log out' }).click()
+		await expect(page).toHaveURL(/\/auth$/)
+		await expect(page.getByText('Welcome Back')).toBeVisible()
+		expect(
+			await page.evaluate(() => [
+				localStorage.getItem('cn_user'),
+				localStorage.getItem('cn_access_token'),
+				localStorage.getItem('cn_refresh_token'),
+			]),
+		).toEqual([null, null, null])
+
+		await page.goto('/settings')
+		await expect(page).toHaveURL(/\/auth$/)
 	})
 })

@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 import WeekView from '@/views/WeekView.vue'
 import CalendarView from '@/views/CalendarView.vue'
 import SettingsView from '@/views/SettingsView.vue'
+import LandingView from '@/views/LandingView.vue'
 
 const router = createRouter({
 	history: createWebHistory(import.meta.env.BASE_URL),
@@ -13,6 +14,12 @@ const router = createRouter({
 	// the calendar always opens at the bottom
 	scrollBehavior: (to) => (to.meta.managesScroll ? false : { top: 0 }),
 	routes: [
+		{
+			path: '/welcome',
+			name: 'LandingView',
+			component: LandingView,
+			meta: { guestOnly: true },
+		},
 		{
 			path: '/auth',
 			name: 'AuthView',
@@ -47,11 +54,14 @@ const router = createRouter({
 
 router.beforeEach((to, from, next) => {
 	const authStore = useAuthStore()
-	if (to.meta.requiresAuth) {
+	if (to.meta.guestOnly && authStore.isAuthenticated) {
+		next({ name: 'ExpensesView' })
+	} else if (to.meta.requiresAuth) {
 		if (authStore.isAuthenticated) {
 			next()
 		} else {
-			next({ name: 'AuthView' })
+			// Logged-out visitors to the home page see the landing, deep links go to sign-in
+			next({ name: to.name === 'ExpensesView' ? 'LandingView' : 'AuthView' })
 		}
 	} else {
 		next()
