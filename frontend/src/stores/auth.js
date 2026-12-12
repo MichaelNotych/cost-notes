@@ -3,6 +3,7 @@ import axiosIns from '@/plugins/axios'
 import { toast } from '@/plugins/toast'
 import { LS_KEYS } from '@/constants'
 import { useExpensesStore } from '@/stores/expenses'
+import { useCategoriesStore } from '@/stores/categories'
 
 const { USER, ACCESS_TOKEN, REFRESH_TOKEN, CATEGORIES, EXPENSES_CACHE } = LS_KEYS
 
@@ -25,6 +26,7 @@ export const useAuthStore = defineStore('auth', {
 				localStorage.removeItem(CATEGORIES)
 				localStorage.removeItem(EXPENSES_CACHE)
 				useExpensesStore().$reset()
+				useCategoriesStore().$reset()
 			}
 
 			if (accessToken) {

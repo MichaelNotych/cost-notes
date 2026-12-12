@@ -13,6 +13,11 @@ const getCategories = catchAsync(async (req, res) => {
     res.send(result);
 });
 
+const reorderCategories = catchAsync(async (req, res) => {
+    const result = await categoryService.reorderCategories(req.body.ids, req.userId);
+    res.send(result);
+});
+
 const getCategory = catchAsync(async (req, res) => {
     const category = await categoryService.getCategoryById(
         req.params.categoryId
@@ -40,6 +45,7 @@ const deleteCategory = catchAsync(async (req, res) => {
 module.exports = {
     createCategory,
     getCategories,
+    reorderCategories,
     getCategory,
     updateCategory,
     deleteCategory,

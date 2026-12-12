@@ -3,13 +3,37 @@ const httpStatus = require("http-status");
 const ApiError = require("../utils/ApiError");
 
 const createCategory = async (categoryBody, userId) => {
-    const category = await Category.create({ ...categoryBody, userId });
+    let { sort } = categoryBody;
+    if (sort === undefined) {
+        // New categories go to the end of the list
+        const last = await Category.findOne({ userId }).sort({ sort: -1 }).select('sort');
+        sort = last ? last.sort + 1 : 0;
+    }
+    const category = await Category.create({ ...categoryBody, sort, userId });
     return category;
 };
 
 const getCategories = async (userId) => {
-    const categories = await Category.find({ userId });
+    const categories = await Category.find({ userId }).sort({ sort: 1, createdAt: 1 });
     return categories;
+};
+
+/**
+ * Sets `sort` to each category's index in `ids`. Ids of other users' categories are ignored.
+ * Returns the user's categories in the new order.
+ */
+const reorderCategories = async (ids, userId) => {
+    if (ids.length > 0) {
+        await Category.bulkWrite(
+            ids.map((id, index) => ({
+                updateOne: {
+                    filter: { _id: id, userId },
+                    update: { $set: { sort: index } },
+                },
+            }))
+        );
+    }
+    return getCategories(userId);
 };
 
 const getCategoryById = async (id, userId) => {
@@ -42,6 +66,7 @@ const deleteCategoryById = async (categoryId, userId) => {
 module.exports = {
     createCategory,
     getCategories,
+    reorderCategories,
     getCategoryByName,
     updateCategoryById,
     deleteCategoryById,

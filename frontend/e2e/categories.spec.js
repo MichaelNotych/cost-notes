@@ -122,4 +122,55 @@ test.describe('Category management', () => {
 		await page.getByRole('button', { name: 'Add expense', exact: true }).click()
 		await expect(page.getByRole('dialog').getByRole('button', { name: /Travel/ })).toBeVisible()
 	})
+
+	test('new categories get the next sort value', async ({ account }) => {
+		await account.createCategory('Food', '🍔')
+		await account.createCategory('Taxi', '🚕')
+		const saved = await account.getCategories()
+		expect(saved.map((c) => [c.name, c.sort])).toEqual([
+			['Food', 0],
+			['Taxi', 1],
+		])
+	})
+
+	test('reorders categories with the keyboard', async ({ authedPage: page, account }) => {
+		await account.createCategory('Food', '🍔')
+		await account.createCategory('Taxi', '🚕')
+		await account.createCategory('Rent', '🏠')
+		await page.goto('/settings')
+
+		await page.getByRole('button', { name: 'Reorder Rent' }).focus()
+		await page.keyboard.press('ArrowUp')
+		await page.getByRole('button', { name: 'Reorder Rent' }).focus()
+		await page.keyboard.press('ArrowUp')
+
+		await expect
+			.poll(async () => (await account.getCategories()).map((c) => c.name))
+			.toEqual(['Rent', 'Food', 'Taxi'])
+		await page.reload()
+		await expect(page.getByRole('button', { name: 'Reorder Rent' })).toBeVisible()
+		const names = await page.getByRole('button', { name: /^Reorder / }).evaluateAll((els) =>
+			els.map((el) => el.getAttribute('aria-label')),
+		)
+		expect(names).toEqual(['Reorder Rent', 'Reorder Food', 'Reorder Taxi'])
+	})
+
+	test('reorders categories by dragging the handle', async ({ authedPage: page, account }) => {
+		await account.createCategory('Food', '🍔')
+		await account.createCategory('Taxi', '🚕')
+		await page.goto('/settings')
+
+		const handle = page.getByRole('button', { name: 'Reorder Food' })
+		const target = page.getByRole('button', { name: 'Reorder Taxi' })
+		const from = await handle.boundingBox()
+		const to = await target.boundingBox()
+		await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+		await page.mouse.down()
+		await page.mouse.move(to.x + to.width / 2, to.y + to.height, { steps: 8 })
+		await page.mouse.up()
+
+		await expect
+			.poll(async () => (await account.getCategories()).map((c) => c.name))
+			.toEqual(['Taxi', 'Food'])
+	})
 })

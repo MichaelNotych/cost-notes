@@ -11,6 +11,9 @@ const loadCachedCategories = () => {
 	}
 }
 
+/** Reorder requests in progress (not state: nothing renders from it) */
+const reorder = { saving: false, next: null, saved: null }
+
 export const useCategoriesStore = defineStore('categories', {
 	state: () => ({
 		categories: loadCachedCategories(),
@@ -83,6 +86,41 @@ export const useCategoriesStore = defineStore('categories', {
 				this.error = err.response?.data?.message || 'Failed to update category'
 				toast.error(this.error)
 				throw err
+			}
+		},
+
+		/**
+		 * Save a new order. Updates the list at once; requests go one at a time, so quick moves
+		 * can't reach the server out of order. If saving fails, the last saved order comes back.
+		 * @param {string[]} ids - every category id, in the new order
+		 */
+		async reorderCategories(ids) {
+			if (!reorder.saving) reorder.saved = this.categories
+			const byId = new Map(this.categories.map((c) => [c._id, c]))
+			this.categories = ids.map((id, sort) => ({ ...byId.get(id), sort }))
+			this.persist()
+
+			if (reorder.saving) {
+				reorder.next = ids
+				return
+			}
+			reorder.saving = true
+			let toSave = ids
+			try {
+				while (toSave) {
+					reorder.next = null
+					const response = await axiosIns.put('/categories/order', { ids: toSave })
+					reorder.saved = response.data
+					toSave = reorder.next
+				}
+			} catch (err) {
+				console.error(err)
+				reorder.next = null
+				if (reorder.saved) this.categories = reorder.saved
+				this.persist()
+				toast.error(err.response?.data?.message || 'Failed to save the order')
+			} finally {
+				reorder.saving = false
 			}
 		},
 

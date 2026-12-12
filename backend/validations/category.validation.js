@@ -5,6 +5,7 @@ const createCategory = {
   body: Joi.object().keys({
     name: Joi.string().required(),
     emoji: Joi.string(),
+    sort: Joi.number().integer().min(0),
   }),
 };
 
@@ -22,6 +23,7 @@ const updateCategory = {
     .keys({
       name: Joi.string(),
       emoji: Joi.string(),
+      sort: Joi.number().integer().min(0),
     })
     .min(1),
 };
@@ -32,8 +34,15 @@ const deleteCategory = {
   }),
 };
 
+const reorderCategories = {
+  body: Joi.object().keys({
+    ids: Joi.array().items(Joi.string().custom(objectId)).unique().required(),
+  }),
+};
+
 module.exports = {
   createCategory,
+  reorderCategories,
   getCategory,
   updateCategory,
   deleteCategory,

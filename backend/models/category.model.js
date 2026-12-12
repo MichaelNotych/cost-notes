@@ -15,6 +15,10 @@ const categorySchema = Schema({
         required: true,
         default: "🏷️"
     },
+    sort: {
+        type: Number,
+        default: 0,
+    },
 }, { timestamps: true });
 
 const Category = model("Category", categorySchema);

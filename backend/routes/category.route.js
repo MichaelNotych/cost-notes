@@ -19,6 +19,14 @@ router.get(
     categoryController.getCategories
 );
 
+// Body: { ids: [categoryId, ...] } in the new order
+router.put(
+    '/categories/order',
+    auth,
+    validate(categoryValidation.reorderCategories),
+    categoryController.reorderCategories
+);
+
 router
     .route('/category/:categoryId')
     .get(
