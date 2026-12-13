@@ -1,15 +1,30 @@
 <script setup>
-const features = [
+// Top features, shown with an app screenshot in a phone frame
+const showcase = [
 	{
 		icon: '⚡',
 		title: 'Add in seconds',
 		text: 'Amount, title, category — tap the plus button and the expense is saved.',
+		image: '/landing/app-add.png',
+		alt: 'Cost Notes add-expense sheet with amount, title and category fields',
 	},
 	{
 		icon: '🌍',
 		title: 'Any currency',
 		text: 'Spend in euros, pay in yen. Everything is converted automatically at fresh exchange rates.',
+		image: '/landing/app-currency.png',
+		alt: 'Cost Notes currency picker while adding an expense',
 	},
+	{
+		icon: '🗓️',
+		title: 'Calendar view',
+		text: 'Every day of every month, shaded by spending. Scroll back in time and spot the patterns.',
+		image: '/landing/app-calendar.png',
+		alt: 'Cost Notes calendar with each day shaded by how much was spent',
+	},
+]
+
+const features = [
 	{
 		icon: '📅',
 		title: 'Daily feed',
@@ -19,11 +34,6 @@ const features = [
 		icon: '🔥',
 		title: 'Week heatmap',
 		text: 'See at a glance which days of the week hit your wallet the hardest.',
-	},
-	{
-		icon: '🗓️',
-		title: 'Calendar view',
-		text: 'Every day of every month, shaded by spending. Scroll back in time and spot the patterns.',
 	},
 	{
 		icon: '🏷️',
@@ -84,7 +94,39 @@ const features = [
 		<!-- Features -->
 		<section id="features" class="space-y-6 scroll-mt-8">
 			<h2 class="text-2xl font-bold text-white text-center">Everything you need, nothing you don't</h2>
-			<div class="grid gap-4 sm:grid-cols-2">
+
+			<div class="space-y-12 sm:space-y-16 py-4">
+				<div
+					v-for="(feature, i) in showcase"
+					:key="feature.title"
+					class="flex flex-col items-center gap-6 sm:flex-row sm:gap-10"
+					:class="{ 'sm:flex-row-reverse': i % 2 === 1 }"
+				>
+					<div class="space-y-2 text-center sm:flex-1 sm:text-left">
+						<div class="text-3xl" aria-hidden="true">{{ feature.icon }}</div>
+						<h3 class="text-xl font-semibold text-white">{{ feature.title }}</h3>
+						<p class="text-gray-400">{{ feature.text }}</p>
+					</div>
+					<figure class="relative isolate w-52 shrink-0 sm:w-56">
+						<div
+							class="absolute inset-x-0 top-1/4 -z-10 h-1/2 rounded-full bg-[#008CCC]/20 blur-3xl"
+							aria-hidden="true"
+						/>
+						<div class="rounded-[2.25rem] border-[6px] border-zinc-700 bg-zinc-900 p-1 shadow-2xl">
+							<img
+								:src="feature.image"
+								:alt="feature.alt"
+								width="390"
+								height="844"
+								loading="lazy"
+								class="block w-full rounded-[1.75rem]"
+							/>
+						</div>
+					</figure>
+				</div>
+			</div>
+
+			<div class="grid gap-4 sm:grid-cols-3">
 				<div
 					v-for="feature in features"
 					:key="feature.title"
@@ -113,7 +155,15 @@ const features = [
 		</section>
 
 		<footer class="text-center text-xs text-gray-500">
-			© {{ new Date().getFullYear() }} Cost Notes
+			© {{ new Date().getFullYear() }} Cost Notes · Made by
+			<a
+				href="https://notych.dev"
+				target="_blank"
+				rel="noopener"
+				class="text-gray-400 underline underline-offset-2 hover:text-white transition-colors"
+			>
+				Michael Notych
+			</a>
 		</footer>
 	</div>
 </template>
