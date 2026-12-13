@@ -10,7 +10,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [vue(), vueDevTools(), tailwindcss(), VitePWA({
+  plugins: [vue(), !process.env.E2E && vueDevTools(), tailwindcss(), VitePWA({
     registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png'],
       manifest: {

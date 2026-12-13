@@ -17,7 +17,7 @@ app.use((req, res, next) => {
 });
 app.use(
 	cors({
-		origin: config.clientUrl,
+		origin: config.clientUrls,
 		methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
 		allowedHeaders: ["Content-Type", "Authorization"],
 	})

@@ -13,6 +13,4 @@
 /frontend/test-results
 /frontend/playwright-report
 
-/app/node_modules
-/app/.DS_store
-/app/.env*
+/app

@@ -12,5 +12,10 @@ module.exports = {
 	env: envVars.NODE_ENV,
 	jwtSecret: envVars.JWT_SECRET,
 	exchangeRateApiKey: envVars.EXCHANGE_RATE_API_KEY,
-	clientUrl: envVars.CLIENT_URL,
+	// Origins allowed by CORS: one URL or a comma-separated list
+	// (e.g. the Vue app and the Expo web app: "http://127.0.0.1:3000,http://localhost:8081")
+	clientUrls: (envVars.CLIENT_URL || "")
+		.split(",")
+		.map((url) => url.trim())
+		.filter(Boolean),
 };
