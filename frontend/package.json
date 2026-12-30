@@ -11,8 +11,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint . --fix --cache",
-    "format": "prettier --write --experimental-cli src/",
-    "test": "playwright test"
+    "format": "prettier --write --experimental-cli src/ .storybook/",
+    "test": "playwright test",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.18",
@@ -28,12 +30,17 @@
   "devDependencies": {
     "@eslint/js": "^9.39.2",
     "@playwright/test": "^1.65.1",
+    "@storybook/addon-a11y": "^11.0.7",
+    "@storybook/addon-docs": "^11.0.7",
+    "@storybook/vue3-vite": "^11.0.7",
     "@vitejs/plugin-vue": "^6.0.3",
     "@vue/eslint-config-prettier": "^10.2.0",
     "eslint": "^9.39.2",
+    "eslint-plugin-storybook": "^11.0.7",
     "eslint-plugin-vue": "~10.6.2",
     "globals": "^16.5.0",
     "prettier": "3.7.4",
+    "storybook": "^11.0.7",
     "vite": "^7.3.0",
     "vite-plugin-pwa": "^1.2.0",
     "vite-plugin-vue-devtools": "^8.0.5"

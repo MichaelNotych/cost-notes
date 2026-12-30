@@ -1,0 +1,7 @@
+@import '../src/assets/css/styles.css';
+
+/* The app turns text selection off; docs pages keep it */
+#storybook-docs {
+	-webkit-user-select: text;
+	user-select: text;
+}
