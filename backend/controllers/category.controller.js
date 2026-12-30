@@ -20,7 +20,8 @@ const reorderCategories = catchAsync(async (req, res) => {
 
 const getCategory = catchAsync(async (req, res) => {
     const category = await categoryService.getCategoryById(
-        req.params.categoryId
+        req.params.categoryId,
+        req.userId
     );
     if (!category) {
         throw new ApiError(status.NOT_FOUND, "Category not found");
