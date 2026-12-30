@@ -12,6 +12,14 @@ const bulkAddExpenses = catchAsync(async (req, res) => {
     res.status(status.CREATED).json({ expenses });
 });
 
+const parseExpenses = catchAsync(async (req, res) => {
+    const result = await expenseService.parseExpenses(
+        { ...req.body, photos: req.files },
+        req.userId
+    );
+    res.status(status.OK).json(result);
+});
+
 const editExpense = catchAsync(async (req, res) => {
     const expense = await expenseService.editExpense(req.params.id, req.body, req.userId);
     res.status(status.OK).json(expense);
@@ -43,6 +51,7 @@ const getDailyTotals = catchAsync(async (req, res) => {
 module.exports = {
     addExpense,
     bulkAddExpenses,
+    parseExpenses,
     editExpense,
     deleteExpense,
     getExpenses,
