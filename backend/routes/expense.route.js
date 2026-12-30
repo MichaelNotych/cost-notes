@@ -12,6 +12,14 @@ router.post(
   expenseController.addExpense
 );
 
+// Body: { expenses: [{ clientId, title, amount, currency, category, createdAt }, ...] }, 1 to 50
+router.post(
+  "/expenses/bulk",
+  auth,
+  validate(expenseValidation.bulkAddExpensesSchema),
+  expenseController.bulkAddExpenses
+);
+
 router.put(
   "/expense/:id",
   auth,

@@ -1,5 +1,7 @@
 const { exchangeRateApiKey } = require("../config/config");
+const { status } = require("http-status");
 const { Rate } = require("../models");
+const ApiError = require("../utils/ApiError");
 
 const requestRates = async () => {
     const response = await fetch(
@@ -23,13 +25,29 @@ const getLatestRates = async () => {
     return rate;
 };
 
+/**
+ * Converts many amounts, loading the rates only once. A currency without a rate gives a 400.
+ * @param {{ amount: number, currency: string }[]} items
+ * @returns {Promise<number[]>} The converted amounts, in the order given
+ */
+const convertAmounts = async (items, to = "USD") => {
+    const { rates } = await getLatestRates();
+    const getRate = (currency) => {
+        const rate = rates.get(currency);
+        if (!rate) {
+            throw new ApiError(status.BAD_REQUEST, `No exchange rate for ${currency}`);
+        }
+        return rate;
+    };
+    return items.map(({ amount, currency }) => (amount / getRate(currency)) * getRate(to));
+};
+
 const convertAmount = async (amount, from, to = "USD") => {
-    const rate = await getLatestRates();
-    const fromRate = rate.rates.get(from);
-    const toRate = rate.rates.get(to);
-    return amount / fromRate * toRate;
+    const [converted] = await convertAmounts([{ amount, currency: from }], to);
+    return converted;
 };
 
 module.exports = {
     convertAmount,
+    convertAmounts,
 };

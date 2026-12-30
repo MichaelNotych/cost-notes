@@ -3,7 +3,8 @@ const { envValidation } = require("./../validations");
 const { value: envVars, error } = envValidation.validate(process.env);
 
 if (error) {
-	console.log(error);
+	// Only the message: the whole error holds the value of every setting, passwords included
+	console.log(error.message);
 }
 
 module.exports = {

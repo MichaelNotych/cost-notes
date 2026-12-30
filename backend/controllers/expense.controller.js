@@ -7,13 +7,18 @@ const addExpense = catchAsync(async (req, res) => {
     res.status(status.CREATED).json(expense);
 });
 
+const bulkAddExpenses = catchAsync(async (req, res) => {
+    const expenses = await expenseService.bulkAddExpenses(req.body.expenses, req.userId);
+    res.status(status.CREATED).json({ expenses });
+});
+
 const editExpense = catchAsync(async (req, res) => {
-    const expense = await expenseService.editExpense(req.params.id, req.body);
+    const expense = await expenseService.editExpense(req.params.id, req.body, req.userId);
     res.status(status.OK).json(expense);
 });
 
 const deleteExpense = catchAsync(async (req, res) => {
-    const expense = await expenseService.deleteExpense(req.params.id);
+    const expense = await expenseService.deleteExpense(req.params.id, req.userId);
     res.status(status.OK).json(expense);
 });
 
@@ -35,4 +40,11 @@ const getDailyTotals = catchAsync(async (req, res) => {
     res.status(status.OK).json(totals);
 });
 
-module.exports = { addExpense, editExpense, deleteExpense, getExpenses, getDailyTotals };
+module.exports = {
+    addExpense,
+    bulkAddExpenses,
+    editExpense,
+    deleteExpense,
+    getExpenses,
+    getDailyTotals,
+};

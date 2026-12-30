@@ -39,7 +39,7 @@ const validate = (schema) => (req, res, next) => {
 	const { error } = joi.compile(schema).validate(object);
 	if (error) {
 		const errors = error.details.map((detail) => detail.message).join(", ");
-		next(new ApiError(400, errors));
+		return next(new ApiError(400, errors));
 	}
 	next();
 };
