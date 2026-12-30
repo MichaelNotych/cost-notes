@@ -1,7 +1,11 @@
 const mongoose = require("mongoose");
-const { Category, Expense } = require("../models");
+const { aiDailyLimit } = require("../config/config");
+const { AiUsage, Category, Expense } = require("../models");
 const ApiError = require("../utils/ApiError");
 const { status } = require("http-status");
+const aiService = require("./ai.service");
+const categoryService = require("./category.service");
+const draftService = require("./draft.service");
 const rateService = require("./rate.service");
 
 // MongoDB's code for a document that breaks a unique index
@@ -219,6 +223,27 @@ const bulkAddExpenses = async (rows, userId) => {
 };
 
 /**
+ * Suggest expenses from a story or photos, for the user to check. Nothing is saved.
+ * @returns {Promise<{ drafts: Object[], skipped: Object[] }>}
+ */
+const parseExpenses = async ({ text, photos, localDate, lastCurrency }, userId) => {
+    const categories = await categoryService.getCategories(userId);
+
+    // First, so that a server without a key doesn't use up the user's limit
+    aiService.checkAvailable();
+    if ((await AiUsage.countCall(userId)) > aiDailyLimit) {
+        throw new ApiError(
+            status.TOO_MANY_REQUESTS,
+            `You've reached today's limit of ${aiDailyLimit} AI requests. Try again tomorrow`
+        );
+    }
+
+    const request = { localDate, lastCurrency, categories };
+    const answer = await aiService.extractExpenses({ text: text?.trim(), photos, ...request });
+    return draftService.toDrafts(answer, request);
+};
+
+/**
  * Get per-day expense totals for a date range, grouped by the given timezone's calendar day.
  */
 const getDailyTotals = async (userId, { startDate, endDate, tz = "+00:00" } = {}) => {
@@ -252,6 +277,7 @@ const getDailyTotals = async (userId, { startDate, endDate, tz = "+00:00" } = {}
 module.exports = {
     addExpense,
     bulkAddExpenses,
+    parseExpenses,
     getExpenses,
     getDailyTotals,
     editExpense,

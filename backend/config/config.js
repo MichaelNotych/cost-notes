@@ -1,11 +1,18 @@
 require("dotenv").config();
 const { envValidation } = require("./../validations");
-const { value: envVars, error } = envValidation.validate(process.env);
+// Checks every setting, also those after a wrong one
+const { value: envVars, error } = envValidation.validate(process.env, { abortEarly: false });
 
 if (error) {
 	// Only the message: the whole error holds the value of every setting, passwords included
 	console.log(error.message);
 }
+
+const wrongSettings = new Set(error?.details.map(({ path }) => path[0]));
+
+// A setting the backend can do without: when it is missing or wrong, its default counts
+const optional = (name, byDefault) =>
+	wrongSettings.has(name) ? byDefault : envVars[name] ?? byDefault;
 
 module.exports = {
 	port: envVars.PORT,
@@ -19,4 +26,11 @@ module.exports = {
 		.split(",")
 		.map((url) => url.trim())
 		.filter(Boolean),
+	// Without a key, only POST /expenses/parse fails
+	anthropicApiKey: envVars.ANTHROPIC_API_KEY,
+	aiModel: optional("AI_MODEL", "claude-opus-5-6"),
+	// AI calls per user and day
+	aiDailyLimit: optional("AI_DAILY_LIMIT", 30),
+	// "claude", or "fake" for tests: made-up answers without the paid AI, never in production
+	aiProvider: optional("AI_PROVIDER", "claude"),
 };

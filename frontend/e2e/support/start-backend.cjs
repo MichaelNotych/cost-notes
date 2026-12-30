@@ -15,6 +15,9 @@ Object.assign(process.env, {
 	JWT_SECRET: 'e2e-jwt-secret',
 	EXCHANGE_RATE_API_KEY: 'e2e-unused',
 	CLIENT_URL: `http://localhost:${WEB_PORT}`,
+	// Fixed answers from backend/services/ai.fake.js, so tests never call the paid AI
+	AI_PROVIDER: 'fake',
+	AI_DAILY_LIMIT: '10',
 })
 process.chdir(backendDir)
 
