@@ -1,5 +1,5 @@
 const { Category } = require("../models");
-const httpStatus = require("http-status");
+const { status } = require("http-status");
 const ApiError = require("../utils/ApiError");
 
 const createCategory = async (categoryBody, userId) => {
@@ -47,7 +47,7 @@ const getCategoryByName = async (name, userId) => {
 const updateCategoryById = async (categoryId, updateBody, userId) => {
     const category = await getCategoryById(categoryId, userId);
     if (!category) {
-        throw new ApiError(httpStatus.NOT_FOUND, 'Category not found');
+        throw new ApiError(status.NOT_FOUND, 'Category not found');
     }
     Object.assign(category, updateBody);
     await category.save();
@@ -57,7 +57,7 @@ const updateCategoryById = async (categoryId, updateBody, userId) => {
 const deleteCategoryById = async (categoryId, userId) => {
     const category = await getCategoryById(categoryId, userId);
     if (!category) {
-        throw new ApiError(httpStatus.NOT_FOUND, 'Category not found');
+        throw new ApiError(status.NOT_FOUND, 'Category not found');
     }
     await category.deleteOne();
     return category;
@@ -67,6 +67,7 @@ module.exports = {
     createCategory,
     getCategories,
     reorderCategories,
+    getCategoryById,
     getCategoryByName,
     updateCategoryById,
     deleteCategoryById,
