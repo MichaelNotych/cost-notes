@@ -1,4 +1,6 @@
 const validator = require('validator');
+const isCalendarDate = require('../utils/isCalendarDate');
+
 const password = (value, helpers) => {
   if (!validator.isStrongPassword(value)) {
     return helpers.message(
@@ -15,7 +17,15 @@ const objectId = (value, helpers) => {
   return value;
 };
 
+const calendarDate = (value, helpers) => {
+  if (!isCalendarDate(value)) {
+    return helpers.message('{{#label}} must be a date such as 2026-12-28');
+  }
+  return value;
+};
+
 module.exports = {
   password,
   objectId,
+  calendarDate,
 };
